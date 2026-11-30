@@ -4,10 +4,14 @@ import 'package:provider/provider.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme.dart';
 import '../models/carbon_history.dart';
+import '../models/carbon_journey.dart';
 import '../services/carbon_service.dart';
 import '../widgets/carbon_cards.dart';
+import '../widgets/carbon_format.dart';
+import '../widgets/carbon_trip_map.dart';
+import 'carbon_trip_form.dart';
 
-/// Riwayat Carbon CP1: data berasal dari DRF, bukan data contoh Figma.
+/// Kelola perjalanan Carbon yang tersimpan di Django.
 class CarbonPage extends StatefulWidget {
   const CarbonPage({super.key});
   @override
@@ -21,7 +25,7 @@ class _CarbonPageState extends State<CarbonPage> {
     'distance': 'Jarak terjauh',
     'emission': 'Emisi tertinggi',
   };
-  final _historyKey = GlobalKey();
+  bool _changingTrip = false;
   CarbonService? _service;
   Future<_PageData>? _future;
   String _mode = '';
@@ -39,14 +43,15 @@ class _CarbonPageState extends State<CarbonPage> {
   }
 
   Future<_PageData> _load() async {
-    final responses = await Future.wait<Object>([
-      _service!.getModes(),
-      _service!.getHistory(mode: _mode, sort: _sort, page: _page),
+    late final ({List<CarbonMode> modes, String? preferred}) options;
+    late final CarbonHistory history;
+    await Future.wait([
+      _service!.getModeOptions().then((value) => options = value),
+      _service!
+          .getHistory(mode: _mode, sort: _sort, page: _page)
+          .then((value) => history = value),
     ]);
-    return _PageData(
-      responses[0] as List<CarbonMode>,
-      responses[1] as CarbonHistory,
-    );
+    return _PageData(options.modes, history, options.preferred);
   }
 
   Future<void> _reload() async {
@@ -68,87 +73,222 @@ class _CarbonPageState extends State<CarbonPage> {
     _reload();
   }
 
-  void _viewHistory() {
-    final target = _historyKey.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(
-        target,
-        duration: const Duration(milliseconds: 300),
-      );
+  Future<void> _tripAction(Future<void> Function() action) async {
+    if (_changingTrip) return;
+    setState(() => _changingTrip = true);
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(carbonRequestError(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _changingTrip = false);
     }
   }
+
+  Future<void> _openForm(_PageData data, {int? id}) => _tripAction(() async {
+    var journey = switch (id) {
+      final tripId? => await _service!.getTrip(tripId),
+      null => null,
+    };
+    if (!mounted) return;
+    while (true) {
+      final result = await Navigator.of(context).push<CarbonTripChange>(
+        MaterialPageRoute(
+          builder: (_) => CarbonTripForm(
+            service: _service!,
+            modes: data.modes,
+            preferredMode: data.preferredMode,
+            journey: journey,
+          ),
+        ),
+      );
+      if (!mounted || result == null) return;
+      await _afterChange(showNewest: result.saved != null && id == null);
+      if (!mounted) return;
+      if (result.deleted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Perjalanan dihapus.')));
+        return;
+      }
+      if (!await _showSaved(result.saved!, edited: journey != null)) return;
+      if (!mounted) return;
+      journey = null;
+      id = null;
+    }
+  });
+
+  Future<void> _afterChange({bool showNewest = false}) async {
+    _page = 1;
+    if (showNewest) {
+      _mode = '';
+      _sort = 'newest';
+    }
+    await _reload();
+  }
+
+  Future<void> _deleteTrip(CarbonTrip trip) => _tripAction(() async {
+    if (!await confirmCarbonDeletion(context, trip) || !mounted) return;
+    await _service!.deleteTrip(trip.id);
+    if (!mounted) return;
+    await _afterChange();
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Perjalanan dihapus.')));
+    }
+  });
+
+  Future<void> _viewTrip(CarbonTrip trip) => _tripAction(() async {
+    final journey = await _service!.getTrip(trip.id);
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Detail perjalanan',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '${trip.modeName} · ${carbonDate(trip.date)}',
+                style: carbonText(15),
+              ),
+              Text(
+                '${journey.origin.name} → ${journey.destination.name}',
+                style: carbonText(15),
+              ),
+              if (trip.note.isNotEmpty) Text(trip.note, style: carbonText(14)),
+              const SizedBox(height: 12),
+              CarbonTripMap(
+                origin: journey.origin,
+                destination: journey.destination,
+                estimate: journey.estimate,
+              ),
+              const SizedBox(height: 12),
+              CarbonEstimateCard(estimate: journey.estimate),
+            ],
+          ),
+        ),
+      ),
+    );
+  });
+
+  Future<bool> _showSaved(
+    CarbonJourney journey, {
+    required bool edited,
+  }) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => Theme(
+          data: carbonTheme(context),
+          child: AlertDialog(
+            icon: const Icon(
+              Icons.check_circle_outline,
+              color: MosslyColors.moss500,
+            ),
+            title: Text(
+              edited ? 'Perubahan tersimpan!' : 'Perjalanan tersimpan!',
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${journey.trip.modeName} · ${journey.origin.name} ke ${journey.destination.name}, ${carbonDate(journey.trip.date)}',
+                  ),
+                  const SizedBox(height: 12),
+                  CarbonEstimateCard(estimate: journey.estimate),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Catat lagi'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Lihat riwayat'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ) ??
+      false;
 
   @override
   Widget build(BuildContext context) => _future == null
       ? const SizedBox.shrink()
-      : Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
+      : Theme(
+          data: carbonTheme(context),
+          child: Scaffold(
             backgroundColor: Theme.of(context).colorScheme.surface,
-            surfaceTintColor: Theme.of(context).colorScheme.surface,
-            toolbarHeight: 64,
-            titleSpacing: carbonGutter,
-            title: Row(
-              children: [
-                Image.asset(
-                  'assets/branding/mossly-mark.png',
-                  width: 36,
-                  height: 36,
-                  excludeFromSemantics: true,
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              surfaceTintColor: Theme.of(context).colorScheme.surface,
+              toolbarHeight: 64,
+              titleSpacing: carbonGutter,
+              title: const CarbonBrand(),
+              actions: [
+                IconButton(
+                  onPressed: _reload,
+                  tooltip: 'Muat ulang riwayat',
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    color: MosslyColors.moss500,
+                  ),
                 ),
                 const SizedBox(width: MosslySpace.s2),
-                const Text(
-                  'mossly',
-                  style: TextStyle(
-                    fontFamily: 'RedHatDisplay',
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    color: MosslyColors.moss800,
-                  ),
-                ),
               ],
             ),
-            actions: [
-              IconButton(
-                onPressed: _reload,
-                tooltip: 'Muat ulang riwayat',
-                icon: const Icon(
-                  Icons.refresh_rounded,
-                  color: MosslyColors.moss500,
-                ),
+            body: RefreshIndicator(
+              onRefresh: _reload,
+              child: FutureBuilder<_PageData>(
+                future: _future,
+                builder: (context, snapshot) {
+                  final loading =
+                      snapshot.connectionState != ConnectionState.done;
+                  return Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          carbonGutter,
+                          MosslySpace.s2,
+                          carbonGutter,
+                          MosslySpace.s8,
+                        ),
+                        children: [
+                          CarbonHero(
+                            onRecord:
+                                loading || !snapshot.hasData || _changingTrip
+                                ? null
+                                : () => _openForm(snapshot.requireData),
+                          ),
+                          const SizedBox(height: MosslySpace.s6),
+                          if (loading)
+                            _loading()
+                          else if (snapshot.hasError)
+                            _error(snapshot.error)
+                          else
+                            ..._history(snapshot.requireData),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
-              const SizedBox(width: MosslySpace.s2),
-            ],
-          ),
-          body: RefreshIndicator(
-            onRefresh: _reload,
-            child: FutureBuilder<_PageData>(
-              future: _future,
-              builder: (context, snapshot) {
-                final loading =
-                    snapshot.connectionState != ConnectionState.done;
-                return ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(
-                    carbonGutter,
-                    MosslySpace.s2,
-                    carbonGutter,
-                    MosslySpace.s8,
-                  ),
-                  children: [
-                    CarbonHero(onViewHistory: _viewHistory),
-                    const SizedBox(height: MosslySpace.s6),
-                    SizedBox(key: _historyKey),
-                    if (loading)
-                      _loading()
-                    else if (snapshot.hasError)
-                      _error(snapshot.error)
-                    else
-                      ..._history(snapshot.requireData),
-                  ],
-                );
-              },
             ),
           ),
         );
@@ -328,7 +468,13 @@ class _CarbonPageState extends State<CarbonPage> {
         for (final trip in history.trips)
           Padding(
             padding: const EdgeInsets.only(bottom: MosslySpace.s4),
-            child: CarbonTripCard(key: ValueKey(trip.id), trip: trip),
+            child: CarbonTripCard(
+              key: ValueKey(trip.id),
+              trip: trip,
+              onView: _changingTrip ? null : () => _viewTrip(trip),
+              onEdit: _changingTrip ? null : () => _openForm(data, id: trip.id),
+              onDelete: _changingTrip ? null : () => _deleteTrip(trip),
+            ),
           ),
         Text(
           history.pages == 1
@@ -391,7 +537,8 @@ class _CarbonPageState extends State<CarbonPage> {
 }
 
 class _PageData {
-  const _PageData(this.modes, this.history);
+  const _PageData(this.modes, this.history, this.preferredMode);
   final List<CarbonMode> modes;
   final CarbonHistory history;
+  final String? preferredMode;
 }
