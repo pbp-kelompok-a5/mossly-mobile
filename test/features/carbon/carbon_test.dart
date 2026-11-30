@@ -383,6 +383,152 @@ void main() {
     },
   );
 
+  testWidgets(
+    'catat perjalanan searches, estimates and saves through the API',
+    (tester) async {
+      final cache = Directory.systemTemp.createTempSync('mossly-map-test-');
+      const channel = MethodChannel('plugins.flutter.io/path_provider');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => cache.path);
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        cache.deleteSync(recursive: true);
+      });
+      const geometry = {
+        'type': 'LineString',
+        'coordinates': [
+          [106.83, -6.36],
+          [106.83, -6.37],
+        ],
+      };
+      final requests = <http.Request>[];
+      await mount(
+        tester,
+        handler: (request) async {
+          requests.add(request);
+          switch (request.url.path) {
+            case '/api/v1/carbon/modes/':
+              return response({...fixture('modes'), 'preferred_mode': 'mobil'});
+            case '/api/v1/carbon/geocode/':
+              final origin = request.url.queryParameters['q'] == 'Universitas';
+              return response({
+                'results': [
+                  {
+                    'name': origin
+                        ? 'Universitas Indonesia'
+                        : 'Stasiun Pondok Cina',
+                    'lat': origin ? -6.36 : -6.37,
+                    'lon': 106.83,
+                    'location_token': origin
+                        ? 'origin-token'
+                        : 'destination-token',
+                  },
+                ],
+              });
+            case '/api/v1/carbon/route/':
+              return response({
+                'distance_km': 2.5,
+                'co2e_kg': 0.25,
+                'duration_minutes': 6,
+                'route_geometry': geometry,
+              });
+            default:
+              if (request.method == 'POST') {
+                return response({
+                  'id': 99,
+                  'date': jsonDecode(request.body)['trip_date'],
+                  'origin': 'Universitas Indonesia',
+                  'destination': 'Stasiun Pondok Cina',
+                  'origin_lat': '-6.360000',
+                  'origin_lng': '106.830000',
+                  'destination_lat': '-6.370000',
+                  'destination_lng': '106.830000',
+                  'mode_code': 'mobil',
+                  'mode_display': 'Mobil',
+                  'distance_km': 2.5,
+                  'emission_kg': 0.25,
+                  'duration_s': 360,
+                  'route_geometry': geometry,
+                  'note': '',
+                }, 201);
+              }
+              return response(fixture('history'));
+          }
+        },
+      );
+
+      await tester.tap(find.text('Catat perjalanan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Catat perjalanan baru.'), findsOneWidget);
+
+      Future<void> chooseLocation(
+        int field,
+        String query,
+        String choice,
+      ) async {
+        final list = find.byType(Scrollable).first;
+        final search = find.widgetWithText(TextButton, 'Cari').at(field);
+        // Geser di luar area peta yang memiliki gesture pan sendiri.
+        for (
+          var attempt = 0;
+          attempt < 5 && search.evaluate().isEmpty;
+          attempt++
+        ) {
+          await tester.dragFrom(const Offset(12, 725), const Offset(0, -400));
+          await tester.pumpAndSettle();
+        }
+        expect(list, findsOneWidget);
+        await tester.ensureVisible(search);
+        await tester.pumpAndSettle();
+        await tester.tap(search);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(
+            TextField,
+            'Nama tempat atau alamat di Indonesia',
+          ),
+          query,
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ListTile, choice));
+        await tester.pumpAndSettle();
+      }
+
+      await chooseLocation(0, 'Universitas', 'Universitas Indonesia');
+      await chooseLocation(1, 'Pondok Cina', 'Stasiun Pondok Cina');
+      final estimate = find.text('Hitung estimasi');
+      await tester.ensureVisible(estimate);
+      await tester.pumpAndSettle();
+      await tester.tap(estimate);
+      await tester.pumpAndSettle();
+      expect(find.text('Estimasi perjalanan'), findsOneWidget);
+      final save = find.text('Simpan perjalanan');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+
+      final post = requests.singleWhere((request) => request.method == 'POST');
+      final payload = jsonDecode(post.body) as Map<String, dynamic>;
+      expect(post.url.path, '/api/v1/carbon/trips/');
+      expect(post.headers['Authorization'], 'Token test-token');
+      expect(payload['mode'], 'mobil');
+      expect(payload['origin_token'], 'origin-token');
+      expect(payload['destination_token'], 'destination-token');
+      expect(payload.containsKey('distance_km'), isFalse);
+      expect(find.text('Perjalanan tersimpan!'), findsOneWidget);
+      expect(
+        requests.where(
+          (request) =>
+              request.method == 'GET' &&
+              request.url.path == '/api/v1/carbon/trips/',
+        ),
+        hasLength(2),
+      );
+    },
+  );
+
   testWidgets('narrow screen and large text do not overflow', (tester) async {
     await mount(tester, width: 320, textScale: 1.6);
     await scrollTo(tester, find.text('Nol emisi langsung'));

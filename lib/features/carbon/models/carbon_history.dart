@@ -1,13 +1,28 @@
-/// Kontrak JSON dua endpoint Carbon Checkpoint 1.
+/// Kontrak JSON riwayat Carbon.
 /// Angka tetap dibaca sebagai angka; data rusak tidak diganti dengan nol.
 class CarbonMode {
-  const CarbonMode({required this.code, required this.name});
+  const CarbonMode({
+    required this.code,
+    required this.name,
+    this.canRoute = true,
+  });
 
   final String code;
   final String name;
+  final bool canRoute;
 
-  factory CarbonMode.fromJson(Map<String, dynamic> json) =>
-      CarbonMode(code: _text(json, 'code'), name: _text(json, 'name'));
+  factory CarbonMode.fromJson(Map<String, dynamic> json) => CarbonMode(
+    code: _text(json, 'code'),
+    name: _text(json, 'name'),
+    canRoute:
+        !json.containsKey('geoapify_profile') ||
+        const {
+          'drive',
+          'motorcycle',
+          'bicycle',
+          'walk',
+        }.contains(json['geoapify_profile']),
+  );
 }
 
 class CarbonTrip {

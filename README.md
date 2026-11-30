@@ -96,41 +96,42 @@ lib/
     ├── services/          # Pemanggilan endpoint modul
     ├── pages/             # Halaman
     └── widgets/           # Widget khusus modul
+```
 
-## Carbon Footprint Tracker — Checkpoint 1
+## Carbon Footprint Tracker
 
 Halaman Carbon menampilkan riwayat dan ringkasan dari Django REST Framework melalui `ApiClient` bersama. Data perjalanan tidak disimpan sebagai data contoh di aplikasi. Ringkasan mengikuti filter transportasi dan mencakup seluruh hasil, termasuk perjalanan pada halaman lain. Setiap halaman berisi maksimal 20 perjalanan.
 
 | Method | Endpoint | Data |
 | --- | --- | --- |
-| GET | `/api/v1/carbon/modes/` | Daftar moda transportasi aktif |
-| GET | `/api/v1/carbon/trips/?mode=&sort=&page=` | Riwayat, ringkasan, dan pagination |
+| GET | `/api/v1/carbon/modes/` | Moda aktif dan preferensi akun |
+| GET, POST | `/api/v1/carbon/trips/` | Riwayat dan ringkasan, atau simpan perjalanan |
+| GET, PATCH, DELETE | `/api/v1/carbon/trips/<id>/` | Detail, edit, atau hapus perjalanan |
+| GET | `/api/v1/carbon/geocode/` | Cari alamat Indonesia |
+| GET | `/api/v1/carbon/reverse/` | Ubah pin peta atau GPS menjadi alamat |
+| GET | `/api/v1/carbon/route/` | Estimasi jarak, waktu, emisi, dan geometri rute |
 
-Urutan yang didukung adalah `newest`, `oldest`, `distance`, dan `emission`. Mengubah filter atau urutan mengembalikan daftar ke halaman pertama. Halaman menangani kondisi memuat, gagal dengan tombol coba lagi, kosong, serta tarik untuk memuat ulang. Data baru diminta ketika tab Carbon dibuka.
+Django memvalidasi pemilik perjalanan serta token lokasi, memilih faktor emisi berdasarkan moda dan tanggal, dan menghitung ulang hasil saat input rute berubah. Perjalanan yang disimpan dari Flutter masuk ke riwayat akun yang sama di web. [Desain Carbon di Figma](https://www.figma.com/design/xMVSWGoAmsCNbc0IrEX4gX/PBP-LETSGOOO?node-id=965-3159).
 
-Lingkup CP1 adalah membaca riwayat. Fitur tambah, detail, edit, hapus perjalanan, serta pencarian lokasi dan rute dikerjakan pada tahap berikutnya. Tombol hero pada CP1 mengarah ke riwayat agar tidak menampilkan aksi tambah yang belum tersedia.
-
-Desain acuan: [Riwayat Carbon mobile di Figma](https://www.figma.com/design/xMVSWGoAmsCNbc0IrEX4gX/PBP-LETSGOOO?node-id=1079-2019). Ilustrasi dan ikon Carbon memakai aset SVG situs web yang sama, dirender menjadi PNG untuk Flutter tanpa menambah package.
-
-Sebelum halaman login siap, token dapat dibuat di repo web dan dipakai saat menjalankan aplikasi:
+Untuk mencoba API baru sebelum rilis PWS, jalankan Django dari repo web yang berisi endpoint di atas. Pastikan migrasi sudah diterapkan dan `GEOAPIFY_API_KEY` tersedia di backend. Jalankan perintah berikut di terminal terpisah.
 
 ```bash
-python manage.py drf_create_token <username>
-flutter run --dart-define=DEV_TOKEN=<token>
+# Repo Django
+python manage.py runserver 127.0.0.1:8000
+
+# Repo Flutter
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-Untuk backend lokal, tambahkan `--dart-define=API_BASE_URL=<alamat-backend>` pada perintah Flutter. Backend yang dipilih harus sudah menyediakan dua endpoint di atas. Token harus berasal dari backend tersebut.
-
-Pemeriksaan sebelum PR:
+Login menggunakan akun dari database Django yang sedang dijalankan. Untuk emulator Android, gunakan `http://10.0.2.2:8000` sebagai `API_BASE_URL`.
 
 ```bash
 flutter analyze
-flutter test
+flutter test test/features/carbon/carbon_test.dart
 ```
-
-Pengujian Carbon berada di `test/features/carbon/`. Fixture JSON direkam dari respons endpoint DRF pada database pengujian lokal; fixture hanya dipakai oleh pengujian, bukan oleh aplikasi.
 
 ### AI Disclosure — Carbon CP1 (Callysta Arviana)
 
 ChatGPT/Codex digunakan untuk menelaah `API_GUIDE.md`, `PROMPTS.md`, kode Carbon yang sudah ada, dan desain Figma; membantu implementasi endpoint DRF, model dan service Flutter, halaman riwayat, serta pengujiannya. Verifikasi mencakup kontrak JSON, kepemilikan data, filter, urutan, pagination, penanganan kegagalan, dan navigasi antar modul. Kode perlu dipahami oleh pemilik modul untuk penjelasan saat demo.
-```
+
+Implementasi form Carbon menggunakan definisi frame mobile Figma dan menggunakan kembali validasi dan perhitungan rute Django. Verifikasi mencakup pencarian dan estimasi Geoapify serta alur CRUD Carbon.

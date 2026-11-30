@@ -16,6 +16,49 @@ TextStyle carbonText(double size, {Color? color, FontWeight? weight}) =>
       fontWeight: weight,
     );
 
+ThemeData carbonTheme(BuildContext context) {
+  final base = Theme.of(context);
+  return base.copyWith(
+    textTheme: base.textTheme.apply(fontFamily: 'PlusJakartaSans'),
+    dialogTheme: base.dialogTheme.copyWith(
+      backgroundColor: MosslyColors.neutral0,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: const TextStyle(
+        fontFamily: 'RedHatDisplay',
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        color: MosslyColors.moss800,
+      ),
+    ),
+  );
+}
+
+class CarbonBrand extends StatelessWidget {
+  const CarbonBrand({super.key});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Image.asset(
+        'assets/branding/mossly-mark.png',
+        width: 36,
+        height: 36,
+        excludeFromSemantics: true,
+      ),
+      const SizedBox(width: MosslySpace.s2),
+      const Text(
+        'mossly',
+        style: TextStyle(
+          fontFamily: 'RedHatDisplay',
+          fontSize: 25,
+          fontWeight: FontWeight.w700,
+          color: MosslyColors.moss800,
+        ),
+      ),
+    ],
+  );
+}
+
 BoxDecoration carbonCardDecoration() => BoxDecoration(
   color: MosslyColors.neutral0,
   borderRadius: BorderRadius.circular(MosslySpace.radiusXl),
@@ -30,84 +73,91 @@ BoxDecoration carbonCardDecoration() => BoxDecoration(
 );
 
 class CarbonHero extends StatelessWidget {
-  const CarbonHero({super.key, required this.onViewHistory});
-  final VoidCallback onViewHistory;
+  const CarbonHero({super.key, required this.onRecord});
+  final VoidCallback? onRecord;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(MosslySpace.radiusXl),
-    child: ColoredBox(
-      color: MosslyColors.moss500,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              MosslySpace.s6,
-              MosslySpace.s6,
-              MosslySpace.s6,
-              MosslySpace.s2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'CARBON FOOTPRINT TRACKER',
-                  style: carbonText(
-                    12,
-                    color: MosslyColors.sand300,
-                    weight: FontWeight.w700,
-                  ).copyWith(letterSpacing: 1.1),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 580;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(MosslySpace.radiusXl),
+        child: ColoredBox(
+          color: MosslyColors.moss500,
+          child: Stack(
+            children: [
+              if (wide)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  width: 210,
+                  child: _illustration(),
                 ),
-                const SizedBox(height: MosslySpace.s4),
-                const Text(
-                  'Setiap perjalanan punya jejak.',
-                  style: TextStyle(
-                    fontFamily: 'RedHatDisplay',
-                    fontSize: 40,
-                    height: 1.4,
-                    fontWeight: FontWeight.w700,
-                    color: MosslyColors.sand50,
-                  ),
-                ),
-                const SizedBox(height: MosslySpace.s3),
-                Text(
-                  'Catat perjalananmu dan kenali estimasi emisi transportasi sehari-hari.',
-                  style: carbonText(16, color: MosslyColors.sand50),
-                ),
-                const SizedBox(height: MosslySpace.s3),
-                FilledButton.icon(
-                  onPressed: onViewHistory,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: MosslyColors.sand50,
-                    foregroundColor: MosslyColors.moss800,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: MosslySpace.s6,
-                      vertical: MosslySpace.s3,
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, wide ? 225 : 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CARBON FOOTPRINT TRACKER',
+                      style: carbonText(
+                        11,
+                        color: MosslyColors.sand300,
+                        weight: FontWeight.w700,
+                      ).copyWith(letterSpacing: 1),
                     ),
-                  ),
-                  icon: const Icon(Icons.south_rounded, size: 18),
-                  label: Text(
-                    'Lihat riwayat',
-                    style: carbonText(14, weight: FontWeight.w600),
-                  ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Setiap perjalanan punya jejak.',
+                      style: TextStyle(
+                        fontFamily: 'RedHatDisplay',
+                        fontSize: wide ? 32 : 27,
+                        height: 1.12,
+                        fontWeight: FontWeight.w700,
+                        color: MosslyColors.sand50,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Catat perjalananmu dan kenali estimasi emisi transportasi sehari-hari.',
+                      style: carbonText(14, color: MosslyColors.sand50),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: MosslySpace.s3,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        FilledButton.icon(
+                          onPressed: onRecord,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: MosslyColors.sand50,
+                            foregroundColor: MosslyColors.moss800,
+                          ),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Catat perjalanan'),
+                        ),
+                        if (!wide)
+                          SizedBox(
+                            width: 112,
+                            height: 66,
+                            child: _illustration(),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          ExcludeSemantics(
-            child: AspectRatio(
-              aspectRatio: 350 / 241,
-              child: Image.asset(
-                '$carbonAssets/hero-mobile.png',
-                fit: BoxFit.fitWidth,
-                width: double.infinity,
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    ),
+        ),
+      );
+    },
+  );
+
+  Widget _illustration() => Image.asset(
+    '$carbonAssets/hero-mobile.png',
+    fit: BoxFit.contain,
+    excludeFromSemantics: true,
   );
 }
 
@@ -195,8 +245,17 @@ class CarbonSummaryCard extends StatelessWidget {
 }
 
 class CarbonTripCard extends StatelessWidget {
-  const CarbonTripCard({super.key, required this.trip});
+  const CarbonTripCard({
+    super.key,
+    required this.trip,
+    this.onView,
+    this.onEdit,
+    this.onDelete,
+  });
   final CarbonTrip trip;
+  final VoidCallback? onView;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -232,6 +291,16 @@ class CarbonTripCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            IconButton(
+              tooltip: 'Edit perjalanan',
+              onPressed: onEdit,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'Hapus perjalanan',
+              onPressed: onDelete,
+              icon: const Icon(Icons.delete_outline),
             ),
           ],
         ),
@@ -274,6 +343,14 @@ class CarbonTripCard extends StatelessWidget {
             ),
           ],
         ),
+        if (onView != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onView,
+              child: const Text('Lihat detail'),
+            ),
+          ),
         if (trip.emissionKg == 0)
           Padding(
             padding: const EdgeInsets.only(top: MosslySpace.s3),
