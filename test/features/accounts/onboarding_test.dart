@@ -47,7 +47,11 @@ void main() {
     } else {
       await session.signIn('saved-token');
     }
-    final client = MockClient((request) {
+    final client = MockClient((request) async {
+      if (!request.url.path.startsWith('/api/v1/auth/') &&
+          request.url.path != '/api/v1/carbon/modes/') {
+        return http.Response('{"detail":"Outside Accounts test"}', 404);
+      }
       expect(request.headers['Authorization'], 'Token saved-token');
       return handler(request);
     });

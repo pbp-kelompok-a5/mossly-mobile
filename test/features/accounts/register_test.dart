@@ -33,8 +33,9 @@ void main() {
     final client = MockClient((request) async {
       final dashboard = dashboardResponse(request);
       if (dashboard != null) return dashboard;
-      if (!request.url.path.startsWith('/api/v1/auth/')) {
-        return http.Response('{"detail":"Outside this auth test"}', 404);
+      if (!request.url.path.startsWith('/api/v1/auth/') &&
+          request.url.path != '/api/v1/carbon/modes/') {
+        return http.Response('{"detail":"Outside Accounts test"}', 404);
       }
       return handler(request);
     });

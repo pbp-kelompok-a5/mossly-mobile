@@ -4,6 +4,11 @@ Form Flutter mengikuti `PreferencesForm` Mossly web. Patch `onboarding.patch`
 dibuat terhadap repo `https://github.com/pbp-kelompok-a5/mossly`, commit
 `12c961b`. Patch mengubah Accounts saja, tanpa migration atau perubahan model.
 
+Implementasi backend juga tersedia di [PR web #47](https://github.com/pbp-kelompok-a5/mossly/pull/47).
+Gunakan PR tersebut untuk review/merge; tidak perlu menerapkan patch lagi jika
+commit yang sama sudah masuk. Repo web mewajibkan satu approving review dari
+anggota dengan akses tulis sebelum merge. Workflow PWS dipicu oleh push ke `main`.
+
 ## Terapkan di repo Django
 
 Jalankan dari root repo **web**, bukan repo Flutter:

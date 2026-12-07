@@ -87,14 +87,14 @@ void main() {
     final client = MockClient((request) async {
       final dashboard = dashboardResponse(request);
       if (dashboard != null) return dashboard;
+      if (!request.url.path.startsWith('/api/v1/auth/')) {
+        return http.Response('{"detail":"Outside Accounts test"}', 404);
+      }
       if (request.method == 'GET' && request.url.path.endsWith('/auth/me/')) {
         return http.Response(
           '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18,"is_onboarded":true}',
           200,
         );
-      }
-      if (!request.url.path.startsWith('/api/v1/auth/')) {
-        return http.Response('{"detail":"Outside this auth test"}', 404);
       }
       return handler(request);
     });
