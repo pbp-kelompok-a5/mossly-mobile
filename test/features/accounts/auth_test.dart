@@ -89,6 +89,9 @@ void main() {
           200,
         );
       }
+      if (!request.url.path.startsWith('/api/v1/auth/')) {
+        return http.Response('{"detail":"Outside this auth test"}', 404);
+      }
       return handler(request);
     });
     addTearDown(client.close);

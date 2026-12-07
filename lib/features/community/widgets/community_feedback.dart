@@ -48,3 +48,34 @@ class CommunityFeedback extends StatelessWidget {
     );
   }
 }
+
+class CommunityOfflineNotice extends StatelessWidget {
+  const CommunityOfflineNotice({
+    super.key,
+    required this.savedAt,
+    required this.onRetry,
+  });
+  final DateTime savedAt;
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Card(
+    color: Theme.of(context).colorScheme.secondaryContainer,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Sedang offline · Menampilkan salinan tersimpan'),
+          Text('Terakhir diperbarui: ${savedAt.toLocal()}'),
+          const Text(
+            'Hubungkan kembali untuk menyukai atau membagikan cerita.',
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: const Text('Coba sambungkan kembali'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
