@@ -89,7 +89,7 @@ void main() {
       if (dashboard != null) return dashboard;
       if (request.method == 'GET' && request.url.path.endsWith('/auth/me/')) {
         return http.Response(
-          '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18}',
+          '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18,"is_onboarded":true}',
           200,
         );
       }

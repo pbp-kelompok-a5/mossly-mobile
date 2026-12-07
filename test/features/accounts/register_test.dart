@@ -19,6 +19,7 @@ const user = {
   'email': 'baru@example.test',
   'display_name': 'Nama Baru',
   'umur': 18,
+  'is_onboarded': true,
 };
 
 void main() {
@@ -157,6 +158,38 @@ void main() {
   });
 
   testWidgets(
+    'Akun baru masuk onboarding; tombol kembali tidak membuka register',
+    (tester) async {
+      final session = Session();
+      final incomplete = {...user, 'is_onboarded': false};
+      await mount(tester, session, (request) async {
+        if (request.url.path.endsWith('/register/')) {
+          return http.Response(
+            jsonEncode({'token': 'new-token', 'user': incomplete}),
+            201,
+          );
+        }
+        if (request.url.path.endsWith('/me/')) {
+          return http.Response(jsonEncode(incomplete), 200);
+        }
+        expect(request.url.path, '/api/v1/carbon/modes/');
+        return http.Response('{"modes":[]}', 200);
+      });
+      await openRegister(tester);
+      await fill(tester);
+      await submit(tester);
+      expect(session.isLoggedIn, true);
+      expect(find.text('Langkah awalmu'), findsOneWidget);
+      expect(find.text('Daftar akun'), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Langkah awalmu'), findsOneWidget);
+      expect(find.text('Daftar akun'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'Error email/username dari Django ditampilkan dan dapat dicoba lagi',
     (tester) async {
       final session = Session();
@@ -225,10 +258,11 @@ void main() {
           ? http.Response('{}', 500)
           : http.Response(jsonEncode(user), 200);
     });
-    await tester.tap(find.byIcon(Icons.person_outline).last);
-    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
     await tester.ensureVisible(find.text('Coba lagi'));
     await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
     expect(find.text('Nama Baru'), findsOneWidget);
     expect(attempts, 2);
@@ -269,10 +303,11 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.person_outline).last);
-    await tester.pump();
+    expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     pending.complete(http.Response(jsonEncode(user), 200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
     expect(find.text('Nama Baru'), findsOneWidget);
   });

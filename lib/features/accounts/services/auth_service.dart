@@ -5,8 +5,9 @@ import 'package:http/http.dart' as http;
 import '../../../core/api_client.dart';
 import '../models/account_user.dart';
 import '../models/login_result.dart';
+import '../models/transport_mode.dart';
 
-enum AuthAction { login, register, logout, profile }
+enum AuthAction { login, register, logout, profile, onboarding, transportModes }
 
 /// Pesan kegagalan autentikasi yang dapat ditampilkan ke pengguna.
 class AuthException implements Exception {
@@ -72,6 +73,54 @@ class AuthService {
     }
   }
 
+  Future<List<TransportMode>> getTransportModes() async {
+    final data = await _withTimeout(_api.get('/carbon/modes/'));
+    try {
+      if (data is! Map<String, dynamic> || data['modes'] is! List) {
+        throw const FormatException();
+      }
+      return (data['modes'] as List).map((item) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException();
+        }
+        return TransportMode.fromJson(item);
+      }).toList();
+    } on FormatException {
+      throw const AuthException(
+        'Daftar transportasi tidak valid. Silakan coba lagi.',
+      );
+    }
+  }
+
+  Future<AccountUser> completeOnboarding({
+    required String avatar,
+    required int? primaryModeId,
+    required List<String> focusAreas,
+    required bool shareAchievements,
+  }) async {
+    final data = await _withTimeout(
+      _api.post(
+        '/auth/onboarding/',
+        body: {
+          'avatar': avatar,
+          'primary_mode': primaryModeId,
+          'focus_areas': focusAreas,
+          'share_achievements': shareAchievements,
+        },
+      ),
+    );
+    try {
+      if (data is! Map<String, dynamic>) throw const FormatException();
+      final user = AccountUser.fromJson(data);
+      if (!user.isOnboarded) throw const FormatException();
+      return user;
+    } on FormatException {
+      throw const AuthException(
+        'Respons onboarding tidak valid. Silakan coba lagi.',
+      );
+    }
+  }
+
   /// HTTP 401 berarti token sudah tidak berlaku; sesi lokal boleh dibersihkan.
   Future<void> logout() async {
     try {
@@ -119,6 +168,8 @@ String authErrorMessage(Object error, {required AuthAction action}) {
         AuthAction.register => 'pendaftaran',
         AuthAction.logout => 'keluar',
         AuthAction.profile => 'profil',
+        AuthAction.onboarding => 'onboarding',
+        AuthAction.transportModes => 'pilihan transportasi',
       };
       return 'Layanan $feature belum tersedia. Silakan coba lagi nanti.';
     }
@@ -137,6 +188,10 @@ String authErrorMessage(Object error, {required AuthAction action}) {
         'password': 'Kata sandi',
         'password1': 'Kata sandi',
         'password2': 'Konfirmasi kata sandi',
+        'avatar': 'Avatar',
+        'primary_mode': 'Transportasi utama',
+        'focus_areas': 'Area fokus',
+        'share_achievements': 'Bagikan achievement',
       };
       final messages = <String>[];
       for (final entry in labels.entries) {

@@ -10,9 +10,10 @@ import '../widgets/auth_error.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_theme.dart';
 
-/// Profil akun aktif dan logout; pengaturan onboarding menyusul.
+/// Profil akun aktif dan logout.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.initialUser});
+  final AccountUser? initialUser;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -25,7 +26,9 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _profile ??= _fetchProfile();
+    _profile ??= widget.initialUser == null
+        ? _fetchProfile()
+        : Future.value(widget.initialUser);
   }
 
   Future<AccountUser> _fetchProfile() async {

@@ -1,0 +1,185 @@
+diff --git a/accounts/api_urls.py b/accounts/api_urls.py
+index b43b01f..78cec9b 100644
+--- a/accounts/api_urls.py
++++ b/accounts/api_urls.py
+@@ -5,6 +5,7 @@ from . import api_views
+ 
+ app_name = "accounts_api"
+ urlpatterns = [
++    path("onboarding/", api_views.onboarding, name="onboarding"),
+     path("register/", api_views.register, name="register"),
+     path("login/", api_views.login, name="login"),
+     path("logout/", api_views.logout, name="logout"),
+diff --git a/accounts/api_views.py b/accounts/api_views.py
+index 28a0c8d..09c4197 100644
+--- a/accounts/api_views.py
++++ b/accounts/api_views.py
+@@ -1,13 +1,15 @@
+ """Register, login, logout, dan profil untuk klien Flutter berbasis token."""
+ from django.db import IntegrityError, transaction
+ from django.views.decorators.cache import never_cache
++from django.utils import timezone
+ from rest_framework import serializers, status
+ from rest_framework.authtoken.models import Token
+ from rest_framework.decorators import api_view, permission_classes
+-from rest_framework.permissions import AllowAny
++from rest_framework.permissions import AllowAny, IsAuthenticated
+ from rest_framework.response import Response
+ 
+-from .serializers import CurrentUserSerializer, LoginSerializer, RegisterSerializer
++from .serializers import CurrentUserSerializer, LoginSerializer, RegisterSerializer, OnboardingSerializer
++from .models import UserProfile
+ from .views import get_profile
+ 
+ 
+@@ -61,3 +63,24 @@ def logout(request):
+ @api_view(["GET"])
+ def me(request):
+     return Response(current_user_data(request.user))
++
++
++@never_cache
++@api_view(["POST"])
++@permission_classes([IsAuthenticated])
++def onboarding(request):
++    get_profile(request.user)
++    with transaction.atomic():
++        profile = UserProfile.objects.select_for_update().get(user=request.user)
++        # Retrying a completed submission must not overwrite preferences/timestamp.
++        if not profile.is_onboarded:
++            serializer = OnboardingSerializer(data=request.data, context={"profile": profile})
++            serializer.is_valid(raise_exception=True)
++            for name, value in serializer.validated_data.items():
++                setattr(profile, name, value)
++            profile.is_onboarded = True
++            profile.onboarded_at = timezone.now()
++            profile.full_clean()
++            profile.save()
++        data = CurrentUserSerializer(profile).data
++    return Response(data)
+diff --git a/accounts/serializers.py b/accounts/serializers.py
+index 8dc6dd6..8d8a676 100644
+--- a/accounts/serializers.py
++++ b/accounts/serializers.py
+@@ -5,7 +5,7 @@ from rest_framework import serializers
+ from rest_framework.settings import api_settings
+ 
+ from carbon.models import TransportMode
+-from .forms import LoginForm, RegisterForm
++from .forms import LoginForm, PreferencesForm, RegisterForm
+ from .models import UserProfile
+ 
+ 
+@@ -55,6 +55,23 @@ class LoginSerializer(serializers.Serializer):
+         return attrs
+ 
+ 
++class OnboardingSerializer(serializers.Serializer):
++    avatar = serializers.ChoiceField(choices=UserProfile.Avatar.choices)
++    primary_mode = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1)
++    focus_areas = serializers.ListField(
++        child=serializers.ChoiceField(choices=UserProfile.FocusArea.choices),
++        required=False, default=list, allow_empty=True,
++    )
++    share_achievements = serializers.BooleanField()
++
++    def validate(self, attrs):
++        # Reuse web validation, including active transport modes and duplicates.
++        form = PreferencesForm(data=attrs, instance=self.context["profile"])
++        if not form.is_valid():
++            raise serializers.ValidationError(form_errors(form))
++        return {name: form.cleaned_data[name] for name in form.Meta.fields}
++
++
+ class TransportModeSummarySerializer(serializers.ModelSerializer):
+     class Meta:
+         model = TransportMode
+diff --git a/accounts/tests_onboarding_api.py b/accounts/tests_onboarding_api.py
+new file mode 100644
+index 0000000..f78482d
+--- /dev/null
++++ b/accounts/tests_onboarding_api.py
+@@ -0,0 +1,83 @@
++from django.contrib.auth import get_user_model
++from django.test import override_settings
++from django.urls import reverse
++from rest_framework.authtoken.models import Token
++from rest_framework.test import APITestCase
++
++from carbon.models import TransportMode, Trip
++from habits.models import Habit, Goal
++from .models import UserProfile
++
++
++@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
++class OnboardingApiTests(APITestCase):
++    def setUp(self):
++        self.user = get_user_model().objects.create_user("mobile", password="test-password")
++        self.other = get_user_model().objects.create_user("other")
++        self.url = reverse("accounts_api:onboarding")
++        token = Token.objects.create(user=self.user)
++        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
++        self.mode = TransportMode.objects.filter(is_active=True).first()
++
++    def payload(self, **extra):
++        return {"avatar": "leaf", "primary_mode": self.mode.pk,
++                "focus_areas": ["transportasi", "energi"],
++                "share_achievements": False, **extra}
++
++    def test_requires_authentication(self):
++        self.client.credentials()
++        self.assertEqual(self.client.post(self.url, self.payload(), format="json").status_code, 401)
++        self.assertFalse(UserProfile.objects.get(user=self.user).is_onboarded)
++
++    def test_saves_own_preferences_and_web_reads_same_profile(self):
++        counts = (Trip.objects.count(), Habit.objects.count(), Goal.objects.count())
++        response = self.client.post(self.url, self.payload(user_id=self.other.pk, is_staff=True), format="json")
++        self.assertEqual(response.status_code, 200, response.data)
++        data = response.json()
++        self.assertEqual(data["id"], self.user.pk)
++        self.assertTrue(data["is_onboarded"])
++        self.assertIsNotNone(data["onboarded_at"])
++        self.assertEqual(data["avatar"], "leaf")
++        self.assertEqual(data["primary_mode"]["id"], self.mode.pk)
++        self.assertEqual(data["focus_areas"], ["transportasi", "energi"])
++        self.assertFalse(data["share_achievements"])
++        self.assertIn("no-store", response["Cache-Control"])
++        self.assertEqual(self.client.get(reverse("accounts_api:me")).json(), data)
++        self.assertFalse(UserProfile.objects.get(user=self.other).is_onboarded)
++        self.assertEqual(counts, (Trip.objects.count(), Habit.objects.count(), Goal.objects.count()))
++        self.client.force_login(self.user)
++        self.assertRedirects(self.client.get(reverse("accounts:onboarding")), reverse("dashboard:index"))
++
++    def test_optional_preferences_can_be_empty(self):
++        response = self.client.post(self.url, self.payload(primary_mode=None, focus_areas=[]), format="json")
++        self.assertEqual(response.status_code, 200, response.data)
++        self.assertIsNone(response.json()["primary_mode"])
++        self.assertEqual(response.json()["focus_areas"], [])
++
++    def test_invalid_preferences_are_not_saved(self):
++        inactive = TransportMode.objects.create(code="qa_inactive", name="Inactive", is_active=False)
++        for extra in [{"avatar": "invalid"}, {"primary_mode": inactive.pk},
++                      {"primary_mode": 999999}, {"focus_areas": ["energi", "energi"]},
++                      {"focus_areas": ["invalid"]}, {"focus_areas": "energi"},
++                      {"share_achievements": "invalid"}]:
++            with self.subTest(extra=extra):
++                response = self.client.post(self.url, self.payload(**extra), format="json")
++                self.assertEqual(response.status_code, 400, response.data)
++                profile = UserProfile.objects.get(user=self.user)
++                self.assertFalse(profile.is_onboarded)
++                self.assertIsNone(profile.onboarded_at)
++                self.assertEqual(profile.avatar, "sprout")
++
++    def test_retry_keeps_first_preferences_and_completion_time(self):
++        first = self.client.post(self.url, self.payload(), format="json")
++        self.assertEqual(first.status_code, 200)
++        second = self.client.post(self.url, self.payload(avatar="tree", share_achievements=True), format="json")
++        self.assertEqual(second.status_code, 200)
++        self.assertEqual(first.json(), second.json())
++
++    def test_missing_required_fields_does_not_complete(self):
++        response = self.client.post(self.url, {}, format="json")
++        self.assertEqual(response.status_code, 400)
++        self.assertIn("avatar", response.json())
++        self.assertIn("share_achievements", response.json())
++        self.assertFalse(UserProfile.objects.get(user=self.user).is_onboarded)

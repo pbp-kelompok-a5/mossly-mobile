@@ -29,7 +29,7 @@ void main() {
         return http.Response('{"detail":"Not used in navigation test"}', 404);
       }
       return http.Response(
-        '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18}',
+        '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18,"is_onboarded":true}',
         200,
       );
     });
@@ -40,6 +40,8 @@ void main() {
         apiClient: ApiClient(session, httpClient: client),
       ),
     );
+
+    await tester.pumpAndSettle();
 
     // cek jumlah 5 widget
     expect(find.byType(NavigationDestination), findsNWidgets(5));

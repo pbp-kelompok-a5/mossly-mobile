@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../features/accounts/pages/profile_page.dart';
+import '../features/accounts/models/account_user.dart';
 import '../features/carbon/pages/carbon_page.dart';
 import '../features/community/pages/community_page.dart';
 import '../features/dashboard/pages/dashboard_page.dart';
@@ -9,7 +10,8 @@ import '../features/habits/pages/habits_page.dart';
 
 /// kerangka utama, lima tab di bawah, satu untuk setiap modul.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, required this.user});
+  final AccountUser user;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -24,7 +26,7 @@ class _HomeShellState extends State<HomeShell> {
     const CarbonPage(),
     const HabitsPage(),
     const CommunityPage(),
-    const ProfilePage(),
+    ProfilePage(initialUser: widget.user),
   ];
 
   @override
