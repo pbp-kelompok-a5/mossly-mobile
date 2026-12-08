@@ -73,8 +73,6 @@ Aplikasi tidak menyimpan data sendiri. Semua data dibaca dari dan dikirim ke sit
 
 ## 🔗 Tautan
 
-- **Integrasi onboarding mobile:** [kontrak API dan patch Django](docs/backend/README.md).
-
 - **Desain Figma:** https://www.figma.com/design/xMVSWGoAmsCNbc0IrEX4gX/PBP-LETSGOOO?node-id=1-2&t=x38m96qwHWQtBWqr-1 *(halaman desain mobile menyusul)*
 - **Situs web (PWS):** https://tania-ju-mossly.pws.cs.ui.ac.id/
 - **Repositori web:** https://github.com/pbp-kelompok-a5/mossly
