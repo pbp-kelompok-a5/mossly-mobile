@@ -12,6 +12,13 @@ class CommunityAuthor {
   final String displayName;
   final String avatar;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'username': username,
+    'display_name': displayName,
+    'avatar': avatar,
+  };
+
   factory CommunityAuthor.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
     final username = json['username'];
@@ -61,6 +68,35 @@ class CommunityThread {
   final int likeCount;
   final int replyCount;
   final bool isLiked;
+
+  CommunityThread copyWith({bool? isLiked, int? likeCount, int? replyCount}) =>
+      CommunityThread(
+        id: id,
+        title: title,
+        body: body,
+        category: category,
+        author: author,
+        isAutoPost: isAutoPost,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+        likeCount: likeCount ?? this.likeCount,
+        replyCount: replyCount ?? this.replyCount,
+        isLiked: isLiked ?? this.isLiked,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'body': body,
+    'category': category,
+    'author': author.toJson(),
+    'is_auto_post': isAutoPost,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+    'like_count': likeCount,
+    'reply_count': replyCount,
+    'is_liked': isLiked,
+  };
 
   factory CommunityThread.fromJson(Map<String, dynamic> json) {
     final id = json['id'];

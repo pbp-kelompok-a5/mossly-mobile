@@ -16,14 +16,23 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final session = Session();
     await session.signIn('test-token');
-    final client = MockClient(
-      (request) async =>
-          dashboardResponse(request) ??
-          http.Response(
-            '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18}',
-            200,
-          ),
-    );
+    final client = MockClient((request) async {
+      final dashboard = dashboardResponse(request);
+      if (dashboard != null) return dashboard;
+      if (request.url.path.endsWith('/community/threads/')) {
+        return http.Response(
+          '{"category":"","results":[],"pagination":{"page":1,"total_pages":1,"has_next":false,"has_previous":false}}',
+          200,
+        );
+      }
+      if (!request.url.path.endsWith('/auth/me/')) {
+        return http.Response('{"detail":"Not used in navigation test"}', 404);
+      }
+      return http.Response(
+        '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18}',
+        200,
+      );
+    });
     addTearDown(client.close);
     await tester.pumpWidget(
       MosslyApp(

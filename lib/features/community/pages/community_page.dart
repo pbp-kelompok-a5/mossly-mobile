@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
-import '../../../core/theme.dart';
-import '../models/community_feed.dart';
+import '../../../core/session.dart';
+import '../models/community_thread.dart';
+import '../services/community_cache.dart';
+import '../services/community_controller.dart';
 import '../services/community_service.dart';
 import '../widgets/community_feedback.dart';
+import '../widgets/community_theme.dart';
 import '../widgets/thread_card.dart';
 import 'thread_detail_page.dart';
+import 'thread_form_page.dart';
 
-/// Nama halaman dipertahankan karena dipakai oleh HomeShell.
 class CommunityPage extends StatefulWidget {
   const CommunityPage({super.key});
   @override
@@ -17,185 +22,363 @@ class CommunityPage extends StatefulWidget {
 }
 
 class _CommunityPageState extends State<CommunityPage> {
-  final _authorController = TextEditingController();
-  final _scrollController = ScrollController();
-  CommunityService? _service;
-  Future<CommunityFeed>? _feed;
-  String _category = '';
-  String _author = '';
-  int _page = 1;
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  CommunityController? _controller;
+  Timer? _debounce;
+  int? _selectedId;
+  bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _service ??= CommunityService(context.read<ApiClient>());
-    // HomeShell memasang semua tab melalui IndexedStack. Ambil feed hanya
-    // setelah Community terlihat; perubahan tab memicu dependency ini lagi.
-    // Future tetap disimpan supaya pindah tab tidak mengulang request.
-    if (Visibility.of(context)) {
-      _feed ??= _service!.getThreads();
+    if (_controller == null) {
+      final session = context.read<Session>();
+      final scope = session.communityCacheScope;
+      _controller = CommunityController(
+        CommunityService(
+          context.read<ApiClient>(),
+          cache: scope == null
+              ? null
+              : CommunityCache(
+                  scope,
+                  isActive: () =>
+                      session.communityCacheScope == scope &&
+                      session.isLoggedIn,
+                ),
+        ),
+      );
     }
-  }
-
-  Future<void> _reload({int? page, bool scrollToTop = false}) async {
-    final request = _service!.getThreads(
-      category: _category,
-      author: _author,
-      page: page ?? _page,
-    );
-    setState(() {
-      _page = page ?? _page;
-      _feed = request;
-    });
-    if (scrollToTop && _scrollController.hasClients) {
-      _scrollController.jumpTo(0);
-    }
-    try {
-      await request;
-    } catch (_) {
-      // FutureBuilder menampilkan kegagalan dan tombol coba lagi.
+    if (!_started && Visibility.of(context)) {
+      _started = true;
+      unawaited(_controller!.loadIdentity());
+      unawaited(_controller!.reload());
     }
   }
 
   void _filterAuthor() {
-    FocusScope.of(context).unfocus();
-    _author = _authorController.text.trim();
-    _reload(page: 1, scrollToTop: true);
+    _debounce?.cancel();
+    if (_search.text.trim() == _controller!.author) return;
+    _selectedId = null;
+    _controller!.reload(author: _search.text.trim(), page: 1);
+  }
+
+  Future<void> _refresh() async {
+    await _controller!.loadIdentity();
+    await _controller!.reload();
+  }
+
+  Future<void> _compose() async {
+    final result = await Navigator.of(context).push<CommunityThread>(
+      MaterialPageRoute(
+        builder: (_) => ThreadFormPage(service: _controller!.service),
+      ),
+    );
+    if (!mounted || result == null) return;
+    _controller!.accept(result);
+    _search.clear();
+    _selectedId = result.id;
+    await _controller!.reload(category: '', author: '', page: 1);
+  }
+
+  Future<void> _open(int id, bool wide) async {
+    if (wide) {
+      setState(() => _selectedId = id);
+      return;
+    }
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            ThreadDetailPage(threadId: id, controller: _controller!),
+      ),
+    );
+    if (mounted) await _controller!.reload(page: 1);
+  }
+
+  Future<void> _like(int id) async {
+    try {
+      await _controller!.toggleLike(id);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(communityErrorMessage(error))));
+      }
+    }
   }
 
   @override
   void dispose() {
-    _authorController.dispose();
-    _scrollController.dispose();
+    _debounce?.cancel();
+    _search.dispose();
+    _scroll.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Tab yang belum dibuka tidak membutuhkan UI loading atau animasi aktif.
-    if (_feed == null) {
-      return const SizedBox.shrink();
-    }
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Komunitas'),
-        actions: [
-          IconButton(
-            onPressed: () => _reload(),
-            tooltip: 'Muat ulang komunitas',
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: FutureBuilder<CommunityFeed>(
-              future: _feed,
-              builder: (context, snapshot) {
-                final done = snapshot.connectionState == ConnectionState.done;
-                final feed = done && !snapshot.hasError ? snapshot.data : null;
-                return RefreshIndicator(
-                  onRefresh: () => _reload(),
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    slivers: [
-                      SliverToBoxAdapter(child: _header(context)),
-                      if (!done)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              semanticsLabel: 'Memuat cerita komunitas',
+  Widget build(BuildContext context) =>
+      CommunityTheme(child: Builder(builder: _buildCommunity));
+
+  Widget _buildCommunity(BuildContext context) {
+    if (!_started) return const SizedBox.shrink();
+    final controller = _controller!;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final wide =
+              constraints.maxWidth >= 1000 &&
+              MediaQuery.textScalerOf(context).scale(1) <= 1.5;
+          final offline = controller.feed?.offline ?? false;
+          final feed = Scaffold(
+            appBar: AppBar(
+              title: const Text('Komunitas'),
+              actions: [
+                IconButton(
+                  onPressed: controller.loading ? null : _refresh,
+                  tooltip: 'Muat ulang komunitas',
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+            floatingActionButton: FloatingActionButton.extended(
+              onPressed: offline ? null : _compose,
+              backgroundColor: CommunityPalette.ochre,
+              foregroundColor: CommunityPalette.paper,
+              shape: const StadiumBorder(),
+              elevation: 2,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Bagikan cerita'),
+            ),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: RefreshIndicator(
+                    onRefresh: _refresh,
+                    child: CustomScrollView(
+                      controller: _scroll,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        SliverToBoxAdapter(child: _header(context)),
+                        if (controller.loading)
+                          const SliverToBoxAdapter(
+                            child: LinearProgressIndicator(),
+                          ),
+                        if (offline &&
+                            !controller.loading &&
+                            controller.error == null)
+                          SliverToBoxAdapter(
+                            child: CommunityOfflineNotice(
+                              savedAt: controller.feed!.savedAt,
+                              onRetry: _refresh,
                             ),
                           ),
-                        )
-                      else if (snapshot.hasError)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: CommunityFeedback(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'Cerita belum bisa dimuat',
-                            message: communityErrorMessage(snapshot.error!),
-                            onRetry: () => _reload(),
-                          ),
-                        )
-                      else if (feed == null || feed.threads.isEmpty)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: CommunityFeedback(
-                            title: 'Belum ada cerita',
-                            message: 'Belum ada cerita yang cocok. Coba kategori atau penulis lain.',
-                          ),
-                        )
-                      else ...[
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: MosslySpace.s4,
-                          ),
-                          sliver: SliverList.builder(
-                            itemCount: feed.threads.length,
-                            itemBuilder: (context, index) {
-                              final thread = feed.threads[index];
-                              return Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: MosslySpace.s4,
-                                ),
-                                child: ThreadCard(
-                                  thread: thread,
-                                  onTap: () => Navigator.of(context).push<void>(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          ThreadDetailPage(threadId: thread.id),
+                        if (controller.error != null)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: CommunityFeedback(
+                              title: 'Cerita belum bisa dimuat',
+                              message: communityErrorMessage(controller.error!),
+                              onRetry: () => controller.reload(),
+                            ),
+                          )
+                        else if (!controller.loading &&
+                            controller.feed?.data.threads.isEmpty == true)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: CommunityFeedback(
+                              title: 'Belum ada cerita',
+                              message: 'Coba kategori atau penulis lain, atau bagikan cerita pertamamu.',
+                            ),
+                          )
+                        else if (controller.feed != null &&
+                            !controller.loading) ...[
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            sliver: SliverList.builder(
+                              itemCount: controller.feed!.data.threads.length,
+                              itemBuilder: (context, index) {
+                                final original =
+                                    controller.feed!.data.threads[index];
+                                final thread = controller.threads[original.id];
+                                if (thread == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: TweenAnimationBuilder<double>(
+                                    key: ValueKey(thread.id),
+                                    tween: Tween(begin: 0, end: 1),
+                                    curve: Curves.easeOutCubic,
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 260),
+                                    builder: (context, value, child) => Opacity(
+                                      opacity: value,
+                                      child: Transform.translate(
+                                        offset: Offset(0, 12 * (1 - value)),
+                                        child: child,
+                                      ),
+                                    ),
+                                    child: ThreadCard(
+                                      thread: thread,
+                                      selected:
+                                          wide && _selectedId == thread.id,
+                                      onTap: () => _open(thread.id, wide),
+                                      onLike: offline
+                                          ? null
+                                          : () => _like(thread.id),
+                                      pending: controller.pendingLikes.contains(
+                                        thread.id,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                8,
+                                16,
+                                100,
+                              ),
+                              child: Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 12,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    'Halaman ${controller.feed!.data.pagination.page} dari ${controller.feed!.data.pagination.totalPages}',
+                                  ),
+                                  OutlinedButton(
+                                    onPressed:
+                                        controller
+                                            .feed!
+                                            .data
+                                            .pagination
+                                            .hasPrevious
+                                        ? () => controller.reload(
+                                            page: controller.page - 1,
+                                          )
+                                        : null,
+                                    child: const Text('Sebelumnya'),
+                                  ),
+                                  OutlinedButton(
+                                    onPressed:
+                                        controller.feed!.data.pagination.hasNext
+                                        ? () => controller.reload(
+                                            page: controller.page + 1,
+                                          )
+                                        : null,
+                                    child: const Text('Selanjutnya'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          if (!wide) return feed;
+          return Row(
+            children: [
+              Expanded(flex: 5, child: feed),
+              const VerticalDivider(width: 1),
+              Expanded(
+                flex: 6,
+                child: _selectedId == null
+                    ? const Scaffold(
+                        body: Center(
+                          child: CommunityFeedback(
+                            title: 'Pilih cerita untuk mulai membaca',
+                            message: 'Baca dan ikuti obrolan tanpa meninggalkan feed.',
                           ),
                         ),
-                        SliverToBoxAdapter(child: _pagination(feed.pagination)),
-                      ],
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
+                      )
+                    : ThreadDetailPage(
+                        key: ValueKey(_selectedId),
+                        threadId: _selectedId!,
+                        controller: controller,
+                        embedded: true,
+                        onDeleted: () {
+                          setState(() => _selectedId = null);
+                          controller.reload(page: 1);
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _header(BuildContext context) {
+    final controller = _controller!;
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.all(MosslySpace.s4),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Sustainability Community',
-            style: text.labelLarge?.copyWith(color: scheme.primary),
+            style: text.labelSmall?.copyWith(
+              color: CommunityPalette.moss,
+              letterSpacing: 1.3,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          const SizedBox(height: MosslySpace.s2),
+          const SizedBox(height: 16),
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Tumbuh bareng,\n'),
+                TextSpan(
+                  text: 'mulai dari cerita kecil.',
+                  style: const TextStyle(color: CommunityPalette.ochre),
+                ),
+              ],
+            ),
+            style: text.headlineMedium,
+          ),
+          const SizedBox(height: 14),
           Text(
-            'Tumbuh bersama,\nsatu cerita setiap hari.',
-            style: text.headlineSmall,
+            'Tempat berbagi tips, merayakan langkah baik, dan menemukan teman seperjalanan.',
+            style: text.bodyMedium?.copyWith(color: CommunityPalette.muted),
           ),
-          const SizedBox(height: MosslySpace.s2),
-          const Text(
-            'Temukan tips, pengalaman, dan pencapaian dari teman-teman Mossly.',
-          ),
-          const SizedBox(height: MosslySpace.s4),
+          const SizedBox(height: 28),
           Wrap(
-            spacing: MosslySpace.s2,
-            runSpacing: MosslySpace.s2,
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Obrolan di kebun', style: text.titleLarge),
+              Text(
+                '↓ Terbaru dulu',
+                style: text.labelSmall?.copyWith(color: CommunityPalette.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               for (final category in ['', 'tips', 'general', 'achievement'])
                 ChoiceChip(
@@ -204,80 +387,53 @@ class _CommunityPageState extends State<CommunityPage> {
                         ? 'Semua'
                         : communityCategoryLabel(category),
                   ),
-                  selected: _category == category,
+                  selected: controller.category == category,
+                  showCheckmark: false,
+                  labelStyle: text.labelMedium?.copyWith(
+                    color: controller.category == category
+                        ? CommunityPalette.paper
+                        : CommunityPalette.ink,
+                  ),
                   onSelected: (_) {
-                    if (_category != category) {
-                      _category = category;
-                      _reload(page: 1, scrollToTop: true);
-                    }
+                    if (category == controller.category) return;
+                    _debounce?.cancel();
+                    _selectedId = null;
+                    controller.reload(
+                      category: category,
+                      author: _search.text.trim(),
+                      page: 1,
+                    );
                   },
                 ),
             ],
           ),
-          const SizedBox(height: MosslySpace.s3),
+          const SizedBox(height: 12),
           TextField(
-            controller: _authorController,
+            controller: _search,
             textInputAction: TextInputAction.search,
             autocorrect: false,
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(
+                const Duration(milliseconds: 400),
+                _filterAuthor,
+              );
+            },
             onSubmitted: (_) => _filterAuthor(),
             decoration: InputDecoration(
               labelText: 'Cari username penulis',
-              hintText: 'Contoh: eleazar',
               prefixIcon: const Icon(Icons.person_search_outlined),
               suffixIcon: IconButton(
-                tooltip: 'Cari penulis',
-                onPressed: _filterAuthor,
-                icon: const Icon(Icons.search),
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(MosslySpace.radiusMd),
+                tooltip: 'Hapus pencarian',
+                onPressed: () {
+                  _search.clear();
+                  _filterAuthor();
+                },
+                icon: const Icon(Icons.close),
               ),
             ),
           ),
-          if (_author.isNotEmpty)
-            TextButton.icon(
-              onPressed: () {
-                _authorController.clear();
-                _filterAuthor();
-              },
-              icon: const Icon(Icons.close),
-              label: Text('Hapus filter penulis: $_author'),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _pagination(CommunityPagination pagination) {
-    return Padding(
-      padding: const EdgeInsets.all(MosslySpace.s4),
-      child: Column(
-        children: [
-          Text('Halaman ${pagination.page} dari ${pagination.totalPages}'),
-          const SizedBox(height: MosslySpace.s3),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: MosslySpace.s3,
-            runSpacing: MosslySpace.s2,
-            children: [
-              OutlinedButton.icon(
-                onPressed: pagination.hasPrevious
-                    ? () =>
-                          _reload(page: pagination.page - 1, scrollToTop: true)
-                    : null,
-                icon: const Icon(Icons.chevron_left),
-                label: const Text('Sebelumnya'),
-              ),
-              OutlinedButton.icon(
-                onPressed: pagination.hasNext
-                    ? () =>
-                          _reload(page: pagination.page + 1, scrollToTop: true)
-                    : null,
-                icon: const Icon(Icons.chevron_right),
-                label: const Text('Selanjutnya'),
-              ),
-            ],
-          ),
+          const SizedBox(height: 8),
         ],
       ),
     );

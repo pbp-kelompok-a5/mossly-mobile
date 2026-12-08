@@ -30,7 +30,12 @@ void main() {
     Future<http.Response> Function(http.Request) handler,
   ) async {
     final client = MockClient((request) async {
-      return dashboardResponse(request) ?? await handler(request);
+      final dashboard = dashboardResponse(request);
+      if (dashboard != null) return dashboard;
+      if (!request.url.path.startsWith('/api/v1/auth/')) {
+        return http.Response('{"detail":"Outside this auth test"}', 404);
+      }
+      return handler(request);
     });
     addTearDown(client.close);
     await tester.pumpWidget(
