@@ -56,6 +56,147 @@ class HabitService {
     }
   }
 
+  /// POST /api/v1/habits/ (201, satu habit). [weekdays] berisi angka hari
+  /// (Senin = 0); ketujuh hari berarti setiap hari.
+  Future<Habit> createHabit({
+    required String name,
+    required String icon,
+    required String timeOfDay,
+    required List<int> weekdays,
+  }) async {
+    final data = await _send(
+      _api.post(
+        '/habits/',
+        body: {
+          'name': name,
+          'icon': icon,
+          'time_of_day': timeOfDay,
+          'weekdays': weekdays,
+        },
+      ),
+    );
+    return _parse(data, Habit.fromJson, 'habit');
+  }
+
+  /// GET `/api/v1/habits/<id>/` (habit + month_stats)
+  Future<Habit> fetchHabit(int id) async =>
+      _parse(await _send(_api.get('/habits/$id/')), Habit.fromJson, 'habit');
+
+  /// PATCH `/api/v1/habits/<id>/`; [changes] memakai kunci yang sama dengan
+  /// createHabit: name, icon, time_of_day, weekdays.
+  Future<Habit> updateHabit(int id, Map<String, dynamic> changes) async =>
+      _parse(
+        await _send(_api.patch('/habits/$id/', body: changes)),
+        Habit.fromJson,
+        'habit',
+      );
+
+  /// DELETE `/api/v1/habits/<id>/` (204)
+  Future<void> deleteHabit(int id) => _send(_api.delete('/habits/$id/'));
+
+  /// POST `/api/v1/habits/<id>/check-in/`; [milestones] berisi jumlah hari
+  /// milestone yang baru tercapai, urut naik, bisa kosong.
+  Future<({Habit habit, List<int> milestones})> checkIn(int id) async {
+    final data = await _send(_api.post('/habits/$id/check-in/'));
+    final habit = _parse(
+      data is Map ? data['habit'] : null,
+      Habit.fromJson,
+      'check-in',
+    );
+    final milestones = data is Map && data['milestones'] is List
+        ? [
+            for (final m in data['milestones'] as List)
+              if (m is Map && m['days'] is int) m['days'] as int,
+          ]
+        : <int>[];
+    return (habit: habit, milestones: milestones);
+  }
+
+  /// POST `/api/v1/habits/<id>/undo/` (selalu 200)
+  Future<Habit> undoCheckIn(int id) async {
+    final data = await _send(_api.post('/habits/$id/undo/'));
+    return _parse(data is Map ? data['habit'] : null, Habit.fromJson, 'undo');
+  }
+
+  /// POST /api/v1/goals/ (201, satu goal). [startDate] opsional (server
+  /// mengisi hari ini).
+  Future<Goal> createGoal({
+    required String title,
+    required String category,
+    required num targetValue,
+    required String unit,
+    required DateTime deadline,
+    DateTime? startDate,
+    List<String> checklist = const [],
+  }) async {
+    final data = await _send(
+      _api.post(
+        '/goals/',
+        body: {
+          'title': title,
+          'category': category,
+          'target_value': targetValue,
+          'unit': unit,
+          'deadline': _date(deadline),
+          if (startDate != null) 'start_date': _date(startDate),
+          'checklist': checklist,
+        },
+      ),
+    );
+    return _parse(data, Goal.fromJson, 'goal');
+  }
+
+  /// GET `/api/v1/goals/<id>/` (goal + progress_logs)
+  Future<Goal> fetchGoal(int id) async =>
+      _parse(await _send(_api.get('/goals/$id/')), Goal.fromJson, 'goal');
+
+  /// POST `/api/v1/goals/<id>/progress/` (201)
+  Future<({Goal goal, bool goalCompleted})> logProgress(
+    int id, {
+    required num amount,
+    String note = '',
+  }) async {
+    final data = await _send(
+      _api.post('/goals/$id/progress/', body: {'amount': amount, 'note': note}),
+    );
+    final goal = _parse(
+      data is Map ? data['goal'] : null,
+      Goal.fromJson,
+      'progres',
+    );
+    return (
+      goal: goal,
+      goalCompleted: data is Map && data['goal_completed'] == true,
+    );
+  }
+
+  /// POST `/api/v1/goals/<id>/checklist/<item_id>/toggle/` (item itu)
+  Future<GoalChecklistItem> toggleChecklistItem(int goalId, int itemId) async =>
+      _parse(
+        await _send(_api.post('/goals/$goalId/checklist/$itemId/toggle/')),
+        GoalChecklistItem.fromJson,
+        'checklist',
+      );
+
+  /// JSON satu objek → model; bentuk yang salah menjadi pesan, bukan crash.
+  T _parse<T>(
+    Object? data,
+    T Function(Map<String, dynamic>) fromJson,
+    String what,
+  ) {
+    if (data is Map<String, dynamic>) {
+      try {
+        return fromJson(data);
+      } on FormatException {
+        // jatuh ke pesan di bawah
+      }
+    }
+    throw HabitServiceException('Respons $what tidak valid.');
+  }
+
+  /// Tanggal ISO tanpa jam, misalnya "2026-12-31"
+  static String _date(DateTime d) => d.toIso8601String().substring(0, 10);
+
   /// Mengubah timeout, error jaringan, dan error HTTP menjadi pesan yang jelas
   Future<dynamic> _send(Future<dynamic> request) async {
     try {
@@ -78,10 +219,25 @@ class HabitService {
       return 'Sesi kamu sudah berakhir. Silakan masuk kembali.';
     }
     if (error.statusCode == 404) {
-      return 'Layanan habit belum tersedia. Silakan coba lagi nanti.';
+      // Di detail berarti datanya sudah tidak ada; di daftar, layanan belum ada.
+      return 'Data tidak ditemukan. Muat ulang lalu coba lagi.';
     }
     if (error.statusCode >= 500) {
       return 'Server sedang bermasalah. Silakan coba lagi nanti.';
+    }
+    // Validasi gagal: {"nama_field": ["pesan"]} digabung jadi satu pesan.
+    final body = error.body;
+    if (body is Map) {
+      final lines = [
+        for (final value in body.values)
+          if (value is String)
+            value
+          else if (value is List)
+            ...value.whereType<String>(),
+      ];
+      if (lines.isNotEmpty) {
+        return lines.join('\n');
+      }
     }
     return error.message;
   }
