@@ -50,6 +50,10 @@ void main() {
   testWidgets('Feed dan detail memakai identitas penulis, bukan akun pembaca', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(430, 930);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final session = Session();
     await session.signIn('reader-token');
     var detailRequests = 0;
@@ -83,6 +87,16 @@ void main() {
                   : _author,
             ),
           );
+        case '/api/v1/community/threads/77/replies/':
+          return _json({
+            'results': [],
+            'pagination': {
+              'page': 1,
+              'total_pages': 1,
+              'has_next': false,
+              'has_previous': false,
+            },
+          });
         default:
           // Request modul lain tidak termasuk pemeriksaan identitas ini.
           return _json({'detail': 'Outside Community identity test'}, 404);
@@ -102,9 +116,9 @@ void main() {
     final card = tester.widget<ThreadCard>(find.byType(ThreadCard));
     expect(card.thread.author.id, 22);
     expect(find.text('Nama Penulis'), findsOneWidget);
-    expect(find.text('@penulis'), findsOneWidget);
+    expect(find.textContaining('@penulis', findRichText: true), findsOneWidget);
     expect(find.text('Nama Pembaca'), findsNothing);
-    expect(find.text('@pembaca'), findsNothing);
+    expect(find.textContaining('@pembaca', findRichText: true), findsNothing);
     expect(
       find.descendant(
         of: find.byType(ThreadAuthorHeader),
@@ -113,8 +127,12 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.ensureVisible(find.text('Cerita milik penulis'));
-    await tester.tap(find.text('Cerita milik penulis'));
+    await tester.scrollUntilVisible(
+      find.text('Cerita milik penulis').hitTestable(),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Cerita milik penulis').hitTestable());
     await tester.pumpAndSettle();
 
     expect(detailRequests, 1);
@@ -124,8 +142,9 @@ void main() {
     );
     expect(header.thread.author.id, 22);
     expect(find.text('Nama Penulis'), findsOneWidget);
-    expect(find.text('@penulis'), findsOneWidget);
+    expect(find.textContaining('@penulis', findRichText: true), findsOneWidget);
     expect(find.text('Nama Pembaca'), findsNothing);
+    expect(find.byTooltip('Kelola cerita'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(ThreadAuthorHeader),
@@ -141,7 +160,7 @@ void main() {
     expect(detailRequests, 2);
     expect(find.text('Nama Diperbarui'), findsOneWidget);
     expect(find.text('Nama Penulis'), findsNothing);
-    expect(find.text('@penulis'), findsOneWidget);
+    expect(find.textContaining('@penulis', findRichText: true), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(ThreadAuthorHeader),
@@ -169,9 +188,11 @@ void main() {
           home: Scaffold(body: ThreadAuthorHeader(thread: thread)),
         ),
       );
-      final avatar = find.byType(CircleAvatar);
       expect(
-        find.descendant(of: avatar, matching: find.byIcon(entry.value)),
+        find.descendant(
+          of: find.byType(CommunityAuthorHeader),
+          matching: find.byIcon(entry.value),
+        ),
         findsOneWidget,
       );
       expect(find.text('Nama Penulis'), findsOneWidget);
@@ -190,6 +211,6 @@ void main() {
       ),
     );
     expect(find.text('penulis'), findsOneWidget);
-    expect(find.text('@penulis'), findsOneWidget);
+    expect(find.textContaining('@penulis', findRichText: true), findsOneWidget);
   });
 }
