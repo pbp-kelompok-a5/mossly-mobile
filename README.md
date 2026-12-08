@@ -58,7 +58,7 @@ Modul ini berfungsi sebagai halaman rekap terpusat yang mengagregasi data dari s
 
 Aplikasi tidak menyimpan data sendiri. Semua data dibaca dari dan dikirim ke situs web Django di PWS melalui web service Django REST Framework.
 
-1. **Login.** Aplikasi mengirim email dan password ke `POST /api/v1/auth/login/`. Django mencari akun berdasarkan email dan membalas JSON berisi token setelah memeriksa password. Username tetap menjadi identitas publik di profil dan Community. Backend perlu mendukung [login email](docs/backend/README.md#login-email).
+1. **Login.** Aplikasi mengirim username dan password ke `POST /api/v1/auth/login/`. Django memeriksa akun yang sudah ada dan membalas JSON berisi token. Akun serta data web/mobile tetap sama; pengguna tidak perlu mendaftar ulang.
 2. **Menyimpan token.** Token disimpan di perangkat (`lib/core/session.dart`), sehingga pengguna tetap login saat aplikasi dibuka kembali.
 3. **Request.** Setiap halaman memanggil web service secara asinkron lewat `ApiClient` (`lib/core/api_client.dart`), yang menambahkan header `Authorization: Token <token>`.
 4. **Di sisi Django.** View DRF mengenali pengguna dari token, mengambil atau mengubah data di database yang sama dengan situs web (memakai model dan logika yang sama), lalu serializer mengubahnya menjadi JSON.

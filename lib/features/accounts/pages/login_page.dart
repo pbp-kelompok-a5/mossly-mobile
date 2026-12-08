@@ -20,18 +20,63 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _username = TextEditingController();
   final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _obscurePassword = true;
   bool _loading = false;
   String? _error;
 
   @override
   void dispose() {
-    _email.dispose();
+    _username.dispose();
     _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
+
+  void _togglePasswordVisibility() {
+    final selection = _password.selection;
+    setState(() => _obscurePassword = !_obscurePassword);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _passwordFocus.requestFocus();
+      _password.selection = selection.isValid
+          ? selection
+          : TextSelection.collapsed(offset: _password.text.length);
+    });
+  }
+
+  Widget _passwordActions() => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: _password,
+    builder: (context, value, child) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (value.text.isNotEmpty)
+          IconButton(
+            tooltip: 'Hapus kata sandi',
+            onPressed: _loading
+                ? null
+                : () {
+                    _password.clear();
+                    _passwordFocus.requestFocus();
+                  },
+            icon: const Icon(Icons.clear),
+          ),
+        IconButton(
+          tooltip: _obscurePassword
+              ? 'Tampilkan kata sandi'
+              : 'Sembunyikan kata sandi',
+          onPressed: _loading ? null : _togglePasswordVisibility,
+          icon: Icon(
+            _obscurePassword
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+          ),
+        ),
+      ],
+    ),
+  );
 
   Future<void> _login() async {
     if (_loading || !_formKey.currentState!.validate()) {
@@ -45,7 +90,7 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      final result = await service.login(_email.text, _password.text);
+      final result = await service.login(_username.text, _password.text);
       if (!mounted) {
         return;
       }
@@ -102,31 +147,27 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: MosslySpace.s8),
                   TextFormField(
-                    controller: _email,
+                    controller: _username,
                     enabled: !_loading,
                     decoration: const InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'Masukkan email',
-                      prefixIcon: Icon(Icons.email_outlined),
+                      labelText: 'Username',
+                      hintText: 'Masukkan username',
+                      prefixIcon: Icon(Icons.person_outline),
                     ),
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
+                    keyboardType: TextInputType.text,
+                    autofillHints: const [AutofillHints.username],
                     autocorrect: false,
                     textCapitalization: TextCapitalization.none,
                     textInputAction: TextInputAction.next,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Email wajib diisi.';
-                      }
-                      return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                              .hasMatch(value.trim())
-                          ? null
-                          : 'Masukkan email yang valid.';
-                    },
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Username wajib diisi.'
+                        : null,
                   ),
                   const SizedBox(height: MosslySpace.s6),
                   TextFormField(
                     controller: _password,
+                    focusNode: _passwordFocus,
+                    keyboardType: TextInputType.visiblePassword,
                     enabled: !_loading,
                     obscureText: _obscurePassword,
                     autocorrect: false,
@@ -138,21 +179,7 @@ class _LoginPageState extends State<LoginPage> {
                       labelText: 'Kata sandi',
                       hintText: 'Masukkan kata sandi',
                       prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        tooltip: _obscurePassword
-                            ? 'Tampilkan kata sandi'
-                            : 'Sembunyikan kata sandi',
-                        onPressed: _loading
-                            ? null
-                            : () => setState(() {
-                                _obscurePassword = !_obscurePassword;
-                              }),
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
+                      suffixIcon: _passwordActions(),
                     ),
                     validator: (value) => value == null || value.isEmpty
                         ? 'Kata sandi wajib diisi.'

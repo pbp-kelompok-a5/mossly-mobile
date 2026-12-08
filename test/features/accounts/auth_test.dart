@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -26,7 +27,7 @@ void main() {
     }
   });
 
-  test('Login memakai email dan mempertahankan spasi password', () async {
+  test('Login memakai username dan mempertahankan spasi password', () async {
     final session = Session();
     final client = MockClient((request) async {
       expect(request.method, 'POST');
@@ -34,7 +35,7 @@ void main() {
       expect(request.headers['Content-Type'], 'application/json');
       expect(request.headers.containsKey('Authorization'), isFalse);
       expect(jsonDecode(request.body), {
-        'email': 'sheva@example.test',
+        'username': 'sheva',
         'password': ' password ',
       });
       return http.Response(
@@ -44,7 +45,7 @@ void main() {
     });
     addTearDown(client.close);
     final result = await AuthService(ApiClient(session, httpClient: client))
-        .login(' sheva@example.test ', ' password ');
+        .login(' sheva ', ' password ');
     expect(result.token, 'test-token');
   });
 
@@ -55,7 +56,7 @@ void main() {
     addTearDown(client.close);
     final service = AuthService(ApiClient(Session(), httpClient: client));
     await expectLater(
-      service.login('sheva@example.test', 'password'),
+      service.login('sheva', 'password'),
       throwsA(isA<AuthException>()),
     );
   });
@@ -107,8 +108,8 @@ void main() {
 
   Future<void> fillLogin(WidgetTester tester) async {
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Email'),
-      'sheva@example.test',
+      find.widgetWithText(TextFormField, 'Username'),
+      'sheva',
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Kata sandi'),
@@ -129,10 +130,74 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(find.text('Email wajib diisi.'), findsOneWidget);
+    expect(find.text('Username wajib diisi.'), findsOneWidget);
     expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
     expect(requests, 0);
   });
+
+  testWidgets(
+    'Password login bisa dihapus dengan Backspace, pilih semua, dan tombol hapus',
+    (tester) async {
+      var requests = 0;
+      await mountApp(tester, Session(), (_) async {
+        requests++;
+        return http.Response('{}', 400);
+      });
+      final field = find.widgetWithText(TextFormField, 'Kata sandi');
+      await tester.enterText(field, 'Rahasia123');
+      final controller = tester.widget<TextFormField>(field).controller!;
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Rahasia12');
+      controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: controller.text.length,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(controller.text, isEmpty);
+      await tester.enterText(field, 'Baru!7284');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Hapus kata sandi'));
+      await tester.pumpAndSettle();
+      expect(controller.text, isEmpty);
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editable.focusNode.hasFocus, true);
+      await tester.enterText(field, 'BisaKetikLagi!');
+      expect(controller.text, 'BisaKetikLagi!');
+      expect(requests, 0);
+    },
+  );
+
+  testWidgets(
+    'Tombol mata login menjaga posisi kursor dan password tetap bisa diedit',
+    (tester) async {
+      await mountApp(tester, Session(), (_) async => http.Response('{}', 400));
+      final field = find.widgetWithText(TextFormField, 'Kata sandi');
+      await tester.enterText(field, 'Rahasia123');
+      final controller = tester.widget<TextFormField>(field).controller!;
+      controller.selection = const TextSelection.collapsed(offset: 4);
+      await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+      await tester.pumpAndSettle();
+      expect(controller.selection.baseOffset, 4);
+      expect(controller.text, 'Rahasia123');
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Rahsia123');
+      await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+      await tester.pumpAndSettle();
+      final editable = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(editable.obscureText, true);
+      expect(editable.focusNode.hasFocus, true);
+      await tester.tap(find.byTooltip('Hapus kata sandi'));
+      await tester.pumpAndSettle();
+      expect(controller.text, isEmpty);
+    },
+  );
 
   testWidgets(
     'Login menyimpan token, pulih setelah dibuka ulang, logout mencabut sesi',
@@ -207,30 +272,33 @@ void main() {
     expect(attempts, 2);
   });
 
-  testWidgets(
-    'Login meminta email valid dan tidak menampilkan input username',
-    (tester) async {
-      var requests = 0;
-      await mountApp(tester, Session(), (_) async {
-        requests++;
-        return http.Response('{}', 400);
+  testWidgets('Login menerima username akun lama dan tidak meminta email', (
+    tester,
+  ) async {
+    var requests = 0;
+    await mountApp(tester, Session(), (request) async {
+      requests++;
+      expect(jsonDecode(request.body), {
+        'username': 'teman_lama',
+        'password': 'Password!7284',
       });
-      expect(find.widgetWithText(TextFormField, 'Username'), findsNothing);
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email'),
-        'bukan-email',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Kata sandi'),
-        'Password!7284',
-      );
-      await tester.ensureVisible(find.text('Masuk'));
-      await tester.tap(find.text('Masuk'));
-      await tester.pumpAndSettle();
-      expect(find.text('Masukkan email yang valid.'), findsOneWidget);
-      expect(requests, 0);
-    },
-  );
+      return http.Response('{}', 400);
+    });
+    expect(find.widgetWithText(TextFormField, 'Email'), findsNothing);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Username'),
+      'teman_lama',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Kata sandi'),
+      'Password!7284',
+    );
+    await tester.ensureVisible(find.text('Masuk'));
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan email yang valid.'), findsNothing);
+    expect(requests, 1);
+  });
 
   testWidgets('Respons login rusak tidak membuat sesi', (tester) async {
     final session = Session();

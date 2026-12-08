@@ -7,7 +7,16 @@ import '../models/account_user.dart';
 import '../models/login_result.dart';
 import '../models/transport_mode.dart';
 
-enum AuthAction { login, register, logout, profile, onboarding, transportModes }
+enum AuthAction {
+  login,
+  register,
+  logout,
+  profile,
+  onboarding,
+  transportModes,
+  updateProfile,
+  deleteAccount,
+}
 
 /// Pesan kegagalan autentikasi yang dapat ditampilkan ke pengguna.
 class AuthException implements Exception {
@@ -23,11 +32,11 @@ class AuthService {
   final ApiClient _api;
   static const _timeout = Duration(seconds: 20);
 
-  Future<LoginResult> login(String email, String password) async {
+  Future<LoginResult> login(String username, String password) async {
     final data = await _withTimeout(
       _api.post(
         '/auth/login/',
-        body: {'email': email.trim(), 'password': password},
+        body: {'username': username.trim(), 'password': password},
       ),
     );
     return _sessionResult(data, 'masuk');
@@ -121,6 +130,49 @@ class AuthService {
     }
   }
 
+  Future<AccountUser> updateProfile({
+    required String displayName,
+    required String avatar,
+    required int? primaryModeId,
+    required List<String> focusAreas,
+    required bool shareAchievements,
+  }) async {
+    final data = await _withTimeout(
+      _api.patch(
+        '/auth/me/',
+        body: {
+          'display_name': displayName.trim(),
+          'avatar': avatar,
+          'primary_mode': primaryModeId,
+          'focus_areas': focusAreas,
+          'share_achievements': shareAchievements,
+        },
+      ),
+    );
+    try {
+      if (data is! Map<String, dynamic>) throw const FormatException();
+      final user = AccountUser.fromJson(data);
+      if (!user.isOnboarded) throw const FormatException();
+      return user;
+    } on FormatException {
+      throw const AuthException(
+        'Respons simpan profil tidak valid. Silakan coba lagi.',
+      );
+    }
+  }
+
+  Future<void> deleteAccount({
+    required String password,
+    required bool confirmed,
+  }) async {
+    await _withTimeout(
+      _api.post(
+        '/auth/delete/',
+        body: {'password': password, 'confirm': confirmed},
+      ),
+    );
+  }
+
   /// HTTP 401 berarti token sudah tidak berlaku; sesi lokal boleh dibersihkan.
   Future<void> logout() async {
     try {
@@ -170,6 +222,8 @@ String authErrorMessage(Object error, {required AuthAction action}) {
         AuthAction.profile => 'profil',
         AuthAction.onboarding => 'onboarding',
         AuthAction.transportModes => 'pilihan transportasi',
+        AuthAction.updateProfile => 'simpan profil',
+        AuthAction.deleteAccount => 'hapus akun',
       };
       return 'Layanan $feature belum tersedia. Silakan coba lagi nanti.';
     }
@@ -192,6 +246,7 @@ String authErrorMessage(Object error, {required AuthAction action}) {
         'primary_mode': 'Transportasi utama',
         'focus_areas': 'Area fokus',
         'share_achievements': 'Bagikan achievement',
+        'confirm': 'Persetujuan',
       };
       final messages = <String>[];
       for (final entry in labels.entries) {
@@ -211,7 +266,7 @@ String authErrorMessage(Object error, {required AuthAction action}) {
     }
     if (action == AuthAction.login &&
         (error.statusCode == 400 || error.statusCode == 401)) {
-      return 'Email atau kata sandi salah.';
+      return 'Username atau kata sandi salah.';
     }
     return 'Permintaan belum berhasil. Silakan coba lagi.';
   }

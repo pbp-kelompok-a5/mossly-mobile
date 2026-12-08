@@ -80,9 +80,9 @@ untuk penyimpanan sesi dan siklus tutup/buka aplikasi yang sebenarnya.
 
 ## Validasi implementasi
 
-- Seluruh test Accounts dan API baca Community Django: 97 lolos, termasuk
+- Seluruh test Accounts dan API baca Community Django: 106 lolos, termasuk
   onboarding, identitas penulis, autentikasi, dan kompatibilitas web.
-- Seluruh 75 test Flutter lolos; `flutter analyze` tanpa temuan. Test identitas
+- Seluruh 86 test Flutter lolos; `flutter analyze` tanpa temuan. Test identitas
   Community mencakup penulis feed/detail, tiga avatar, fallback username, dan
   perubahan nama/avatar setelah refresh detail. Callback refresh detail
   diperbaiki agar tidak mengembalikan Future dari `setState`.
@@ -106,38 +106,57 @@ untuk penyimpanan sesi dan siklus tutup/buka aplikasi yang sebenarnya.
   tutup/buka aplikasi; uji keyboard, scroll, tombol kembali, dan koneksi gagal.
   Gunakan akun pada server yang sama dengan `API_BASE_URL`.
 
-## Login email
+## Login username
 
-Halaman login mobile sekarang memakai **Email + Kata sandi**, dengan validasi
-email, keyboard email, dan autofill email. Username tetap diminta ketika daftar
-dan dipakai sebagai identitas publik profil/Community.
+Login dikembalikan ke **Username + Kata sandi**, seperti klien sebelumnya.
+Request ke `POST /api/v1/auth/login/` memakai
+`{"username":"nama_akun","password":"..."}`. Password tidak di-trim.
+Email tetap bagian dari data registrasi dan profil; tidak digunakan sebagai
+identitas login pada mobile. Rencana login email dibatalkan dan patch email
+lama tidak perlu diterapkan.
 
-Perubahan backend tersedia di `email-login.patch`, dibuat terhadap commit
-`9140e33`. Terapkan hanya pada checkout web yang belum berisi perubahan login
-email; endpoint onboarding harus sudah ada. Perubahan ini masih lokal dan tidak
-otomatis masuk ke PWS, commit, push, atau PR.
+Perubahan ini tidak mengubah database, ID akun, password tersimpan, token, atau
+kepemilikan perjalanan, habit, goal, dan Community. Akun lama dapat dipakai
+langsung tanpa registrasi ulang. Perbaikan tombol hapus password, fokus setelah
+tombol mata, onboarding, dan profil tetap dipertahankan.
+
+## Profil sesuai web
+
+Mobile menyediakan avatar pilihan pengguna, nama tampilan, username/email/umur
+sebagai identitas, ringkasan preferensi, tombol **Edit profil**, refresh, logout,
+dan **Hapus akun**. Editor memakai field dan validasi yang sama dengan
+`ProfileForm` web: `display_name`, `avatar`, `primary_mode`, `focus_areas`, dan
+`share_achievements`. Form onboarding dan editor profil berbagi komponen.
+
+Backend tambahan ada di `profile.patch`, terhadap commit `9140e33` dengan login
+username dan endpoint onboarding. Patch tidak membutuhkan migration atau
+perubahan data akun. Tidak ada dependency login email. Dari repo Django:
 
 ```bash
-# Dari root repo Django:
-git apply --check /Users/sheva/Desktop/mossly-mobile/docs/backend/email-login.patch
-git apply /Users/sheva/Desktop/mossly-mobile/docs/backend/email-login.patch
+git apply --check /Users/sheva/Desktop/mossly-mobile/docs/backend/profile.patch
+git apply /Users/sheva/Desktop/mossly-mobile/docs/backend/profile.patch
 python manage.py test accounts community.tests_api
 ```
 
-Request mobile: `POST /api/v1/auth/login/` dengan
-`{"email":"nama@example.com","password":"..."}`. Backend mencocokkan email
-tanpa membedakan huruf besar/kecil, lalu memakai autentikasi Django yang sama.
-Password tidak di-trim. Respons tetap `{token, user}`; user ID dan username
-publik tidak berubah. Email lama yang duplikat ditolak, tanpa memilih akun
-secara acak. Email tidak pernah dicoba sebagai username akun lain.
+- `PATCH /api/v1/auth/me/`: menyimpan hanya field profil di atas untuk akun
+  pemilik token. Partial update mempertahankan preferensi yang tidak dikirim.
+  Respons berupa profil lengkap, identik dengan `GET /auth/me/`. Username,
+  email, umur, hak admin, status, dan timestamp onboarding tidak diubah.
+- `POST /api/v1/auth/delete/`: menerima `password` saat ini dan `confirm: true`,
+  memakai `DeleteAccountForm` web. Password salah atau konfirmasi tidak lengkap
+  menghasilkan `400`. Server mengunci dan memeriksa ulang akun terkini sebelum
+  menghapus. Sukses `204`; data terkait mengikuti cascade model Django yang
+  sama dengan web. UI memberi peringatan lengkap, checkbox konfirmasi, dan opsi
+  batal. Tidak ada akun PWS yang dihapus dalam pengujian.
+- Semua endpoint membutuhkan autentikasi dan tidak di-cache. Perubahan profil
+  tercermin di identitas penulis Community karena sumber datanya tetap sama.
+- Test: 86 Flutter dan 106 Django lolos. Request HTTP nyata ke Django lokal
+  membuktikan penyimpanan profil dan pembaruan identitas Community. Percobaan
+  hapus dengan password salah ditolak, akun dan token tetap valid. Penghapusan
+  sukses hanya diuji pada database test sementara.
 
-API tetap menerima request `username` dari klien lama agar kompatibel, tetapi
-form mobile hanya menawarkan email. Request berisi kedua identitas ditolak.
-Form login web berbasis session tetap seperti semula.
-
-Validasi lokal: 103 test Django Accounts + API Community lolos, termasuk login
-email case-insensitive, password salah, akun nonaktif, email lama duplikat,
-identitas ambigu, password dengan spasi, dan klien username lama. Request HTTP
-nyata login email dan baca profil ke Django lokal juga berhasil. Ini belum
-membuktikan login email sudah tersedia di PWS; deploy backend perlu dilakukan
-terpisah setelah persetujuan pemilik repo.
+Preview profil lengkap pada port 8780 memakai Django lokal. Preview port 8781
+memakai API PWS agar akun web yang sudah ada dapat digunakan. API simpan/hapus
+profil di PWS tetap perlu diperbarui sebelum fitur tersebut dapat digunakan di
+sana. Push ke branch fitur saja tidak memicu workflow deploy PWS yang berjalan
+dari `main`; deployment langsung membutuhkan akses PWS yang terautentikasi.
