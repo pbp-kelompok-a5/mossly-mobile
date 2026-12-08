@@ -20,7 +20,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _username = TextEditingController();
+  final _email = TextEditingController();
   final _password = TextEditingController();
   bool _obscurePassword = true;
   bool _loading = false;
@@ -28,7 +28,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
-    _username.dispose();
+    _email.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -45,7 +45,7 @@ class _LoginPageState extends State<LoginPage> {
       _error = null;
     });
     try {
-      final result = await service.login(_username.text, _password.text);
+      final result = await service.login(_email.text, _password.text);
       if (!mounted) {
         return;
       }
@@ -102,20 +102,27 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: MosslySpace.s8),
                   TextFormField(
-                    controller: _username,
+                    controller: _email,
                     enabled: !_loading,
                     decoration: const InputDecoration(
-                      labelText: 'Username',
-                      hintText: 'Masukkan username',
-                      prefixIcon: Icon(Icons.person_outline),
+                      labelText: 'Email',
+                      hintText: 'Masukkan email',
+                      prefixIcon: Icon(Icons.email_outlined),
                     ),
-                    autofillHints: const [AutofillHints.username],
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
                     autocorrect: false,
                     textCapitalization: TextCapitalization.none,
                     textInputAction: TextInputAction.next,
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Username wajib diisi.'
-                        : null,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Email wajib diisi.';
+                      }
+                      return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                              .hasMatch(value.trim())
+                          ? null
+                          : 'Masukkan email yang valid.';
+                    },
                   ),
                   const SizedBox(height: MosslySpace.s6),
                   TextFormField(

@@ -26,30 +26,27 @@ void main() {
     }
   });
 
-  test(
-    'Login memakai kontrak JSON dan mempertahankan spasi password',
-    () async {
-      final session = Session();
-      final client = MockClient((request) async {
-        expect(request.method, 'POST');
-        expect(request.url.path, '/api/v1/auth/login/');
-        expect(request.headers['Content-Type'], 'application/json');
-        expect(request.headers.containsKey('Authorization'), isFalse);
-        expect(jsonDecode(request.body), {
-          'username': 'sheva',
-          'password': ' password ',
-        });
-        return http.Response(
-          jsonEncode({'token': 'test-token', 'user': {}}),
-          200,
-        );
+  test('Login memakai email dan mempertahankan spasi password', () async {
+    final session = Session();
+    final client = MockClient((request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/auth/login/');
+      expect(request.headers['Content-Type'], 'application/json');
+      expect(request.headers.containsKey('Authorization'), isFalse);
+      expect(jsonDecode(request.body), {
+        'email': 'sheva@example.test',
+        'password': ' password ',
       });
-      addTearDown(client.close);
-      final result = await AuthService(ApiClient(session, httpClient: client))
-          .login(' sheva ', ' password ');
-      expect(result.token, 'test-token');
-    },
-  );
+      return http.Response(
+        jsonEncode({'token': 'test-token', 'user': {}}),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final result = await AuthService(ApiClient(session, httpClient: client))
+        .login(' sheva@example.test ', ' password ');
+    expect(result.token, 'test-token');
+  });
 
   test('Error jaringan menjadi pesan yang dapat dicoba ulang', () async {
     final client = MockClient(
@@ -58,7 +55,7 @@ void main() {
     addTearDown(client.close);
     final service = AuthService(ApiClient(Session(), httpClient: client));
     await expectLater(
-      service.login('sheva', 'password'),
+      service.login('sheva@example.test', 'password'),
       throwsA(isA<AuthException>()),
     );
   });
@@ -110,8 +107,8 @@ void main() {
 
   Future<void> fillLogin(WidgetTester tester) async {
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Username'),
-      'sheva',
+      find.widgetWithText(TextFormField, 'Email'),
+      'sheva@example.test',
     );
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Kata sandi'),
@@ -132,7 +129,7 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     await tester.tap(find.text('Masuk'));
     await tester.pumpAndSettle();
-    expect(find.text('Username wajib diisi.'), findsOneWidget);
+    expect(find.text('Email wajib diisi.'), findsOneWidget);
     expect(find.text('Kata sandi wajib diisi.'), findsOneWidget);
     expect(requests, 0);
   });
@@ -209,6 +206,31 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(attempts, 2);
   });
+
+  testWidgets(
+    'Login meminta email valid dan tidak menampilkan input username',
+    (tester) async {
+      var requests = 0;
+      await mountApp(tester, Session(), (_) async {
+        requests++;
+        return http.Response('{}', 400);
+      });
+      expect(find.widgetWithText(TextFormField, 'Username'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email'),
+        'bukan-email',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Kata sandi'),
+        'Password!7284',
+      );
+      await tester.ensureVisible(find.text('Masuk'));
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+      expect(find.text('Masukkan email yang valid.'), findsOneWidget);
+      expect(requests, 0);
+    },
+  );
 
   testWidgets('Respons login rusak tidak membuat sesi', (tester) async {
     final session = Session();

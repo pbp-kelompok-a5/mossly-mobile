@@ -5,9 +5,11 @@ dibuat terhadap repo `https://github.com/pbp-kelompok-a5/mossly`, commit
 `12c961b`. Patch mengubah Accounts saja, tanpa migration atau perubahan model.
 
 Implementasi backend juga tersedia di [PR web #47](https://github.com/pbp-kelompok-a5/mossly/pull/47).
-Gunakan PR tersebut untuk review/merge; tidak perlu menerapkan patch lagi jika
-commit yang sama sudah masuk. Repo web mewajibkan satu approving review dari
-anggota dengan akses tulis sebelum merge. Workflow PWS dipicu oleh push ke `main`.
+PR tersebut sudah merged berdasarkan pemeriksaan 8 Desember 2026, dan endpoint
+onboarding PWS sudah berhasil diuji. Patch di sini adalah referensi untuk checkout
+lama; jangan menerapkannya lagi pada backend yang sudah berisi perubahan ini.
+Workflow PWS dipicu oleh push ke `main`. Pengujian lanjutan tidak melakukan merge,
+commit, atau push.
 
 ## Terapkan di repo Django
 
@@ -78,9 +80,64 @@ untuk penyimpanan sesi dan siklus tutup/buka aplikasi yang sebenarnya.
 
 ## Validasi implementasi
 
-- Seluruh test Accounts Django: 79 lolos, termasuk onboarding dan kompatibilitas web.
+- Seluruh test Accounts dan API baca Community Django: 97 lolos, termasuk
+  onboarding, identitas penulis, autentikasi, dan kompatibilitas web.
+- Seluruh 75 test Flutter lolos; `flutter analyze` tanpa temuan. Test identitas
+  Community mencakup penulis feed/detail, tiga avatar, fallback username, dan
+  perubahan nama/avatar setelah refresh detail. Callback refresh detail
+  diperbaiki agar tidak mengembalikan Future dari `setState`.
 - Request nyata service Flutter ke Django lokal: register, modes, onboarding,
   pengiriman ulang, profil, logout, penolakan token lama, dan login ulang berhasil.
 - Flutter widget test mencakup register ke onboarding, pemulihan sesi, pilihan
   opsional, error/retry, respons tidak valid, 401/404, loading, dan layar kecil.
-- Deployment PWS dan inspeksi UI browser/perangkat belum dilakukan.
+- Request HTTP nyata ke PWS berhasil: register (201), onboarding/profil (200),
+  logout (204), penolakan token lama (401), dan login ulang (200). Preferensi dan
+  timestamp onboarding tetap tersimpan setelah login ulang. Sesi uji PWS dilogout.
+- Chrome dengan build web dan Django lokal: login akun QA berhasil, tab ditutup
+  dan dibuka kembali, lalu profil tetap akun yang sama tanpa login ulang. Nama
+  penulis pada feed dan detail Community sesuai. Ini membuktikan penyimpanan sesi
+  browser nyata, terpisah dari pengujian HTTP PWS; tidak mengklaim full quit/restart
+  Chrome atau proses Android/iOS sudah diuji.
+- Tampilan Flutter dapat dibaca melalui tombol `Enable accessibility`. Hasil
+  capture layar yang kosong saja tidak membuktikan aplikasi gagal berjalan.
+- Tes langsung Android/iOS belum dilakukan: tidak ada HP terhubung, Android SDK,
+  Android Studio, Xcode, atau simulator tersedia pada lingkungan pengujian.
+- Berikutnya di HP/emulator: register → onboarding → profil → logout → login;
+  tutup/buka aplikasi; uji keyboard, scroll, tombol kembali, dan koneksi gagal.
+  Gunakan akun pada server yang sama dengan `API_BASE_URL`.
+
+## Login email
+
+Halaman login mobile sekarang memakai **Email + Kata sandi**, dengan validasi
+email, keyboard email, dan autofill email. Username tetap diminta ketika daftar
+dan dipakai sebagai identitas publik profil/Community.
+
+Perubahan backend tersedia di `email-login.patch`, dibuat terhadap commit
+`9140e33`. Terapkan hanya pada checkout web yang belum berisi perubahan login
+email; endpoint onboarding harus sudah ada. Perubahan ini masih lokal dan tidak
+otomatis masuk ke PWS, commit, push, atau PR.
+
+```bash
+# Dari root repo Django:
+git apply --check /Users/sheva/Desktop/mossly-mobile/docs/backend/email-login.patch
+git apply /Users/sheva/Desktop/mossly-mobile/docs/backend/email-login.patch
+python manage.py test accounts community.tests_api
+```
+
+Request mobile: `POST /api/v1/auth/login/` dengan
+`{"email":"nama@example.com","password":"..."}`. Backend mencocokkan email
+tanpa membedakan huruf besar/kecil, lalu memakai autentikasi Django yang sama.
+Password tidak di-trim. Respons tetap `{token, user}`; user ID dan username
+publik tidak berubah. Email lama yang duplikat ditolak, tanpa memilih akun
+secara acak. Email tidak pernah dicoba sebagai username akun lain.
+
+API tetap menerima request `username` dari klien lama agar kompatibel, tetapi
+form mobile hanya menawarkan email. Request berisi kedua identitas ditolak.
+Form login web berbasis session tetap seperti semula.
+
+Validasi lokal: 103 test Django Accounts + API Community lolos, termasuk login
+email case-insensitive, password salah, akun nonaktif, email lama duplikat,
+identitas ambigu, password dengan spasi, dan klien username lama. Request HTTP
+nyata login email dan baca profil ke Django lokal juga berhasil. Ini belum
+membuktikan login email sudah tersedia di PWS; deploy backend perlu dilakukan
+terpisah setelah persetujuan pemilik repo.

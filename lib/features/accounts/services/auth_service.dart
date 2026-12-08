@@ -23,11 +23,11 @@ class AuthService {
   final ApiClient _api;
   static const _timeout = Duration(seconds: 20);
 
-  Future<LoginResult> login(String username, String password) async {
+  Future<LoginResult> login(String email, String password) async {
     final data = await _withTimeout(
       _api.post(
         '/auth/login/',
-        body: {'username': username.trim(), 'password': password},
+        body: {'email': email.trim(), 'password': password},
       ),
     );
     return _sessionResult(data, 'masuk');
@@ -211,7 +211,7 @@ String authErrorMessage(Object error, {required AuthAction action}) {
     }
     if (action == AuthAction.login &&
         (error.statusCode == 400 || error.statusCode == 401)) {
-      return 'Username atau kata sandi salah.';
+      return 'Email atau kata sandi salah.';
     }
     return 'Permintaan belum berhasil. Silakan coba lagi.';
   }

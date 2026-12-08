@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -24,6 +25,11 @@ const user = {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  EditableText editable(WidgetTester tester, Finder field) =>
+      tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
 
   Future<void> mount(
     WidgetTester tester,
@@ -79,6 +85,64 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Kata sandi dan konfirmasi bisa dihapus dengan Backspace dan tombol hapus',
+    (tester) async {
+      var requests = 0;
+      await mount(tester, Session(), (_) async {
+        requests++;
+        return http.Response('{}', 400);
+      });
+      await openRegister(tester);
+      for (final label in ['Kata sandi', 'Konfirmasi kata sandi']) {
+        await enter(tester, label, 'Rahasia123');
+        final field = find.widgetWithText(TextFormField, label);
+        final controller = tester.widget<TextFormField>(field).controller!;
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pumpAndSettle();
+        expect(controller.text, 'Rahasia12');
+        final clear = find.byTooltip(
+          label == 'Kata sandi'
+              ? 'Hapus kata sandi'
+              : 'Hapus konfirmasi kata sandi',
+        );
+        await tester.ensureVisible(clear);
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        expect(controller.text, isEmpty);
+        expect(editable(tester, field).focusNode.hasFocus, true);
+        await tester.enterText(field, 'Baru45678');
+        expect(controller.text, 'Baru45678');
+      }
+      expect(requests, 0);
+    },
+  );
+
+  testWidgets(
+    'Tombol mata mempertahankan posisi kursor dan kata sandi tetap bisa diedit',
+    (tester) async {
+      await mount(tester, Session(), (_) async => http.Response('{}', 400));
+      await openRegister(tester);
+      await enter(tester, 'Kata sandi', 'Rahasia123');
+      final field = find.widgetWithText(TextFormField, 'Kata sandi');
+      final controller = tester.widget<TextFormField>(field).controller!;
+      controller.selection = const TextSelection.collapsed(offset: 4);
+      await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Rahasia123');
+      expect(controller.selection.baseOffset, 4);
+      expect(editable(tester, field).focusNode.hasFocus, true);
+      expect(editable(tester, field).obscureText, false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Rahsia123');
+      await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+      await tester.pumpAndSettle();
+      expect(editable(tester, field).obscureText, true);
+      expect(controller.text, 'Rahsia123');
+    },
+  );
 
   testWidgets('Daftar membuat sesi, memuat profil sendiri, lalu dapat logout', (
     tester,
