@@ -26,14 +26,14 @@ class CarbonService {
     );
   }
 
-  Future<CarbonHistory> getHistory({
-    String mode = '',
-    String sort = 'newest',
-    int page = 1,
-  }) async {
+  Future<CarbonHistory> getHistory({String mode = '', int page = 1}) async {
     final response = await api.get(
       '/carbon/trips/',
-      query: {if (mode.isNotEmpty) 'mode': mode, 'sort': sort, 'page': page},
+      query: {
+        if (mode.isNotEmpty) 'mode': mode,
+        'sort': 'newest',
+        'page': page,
+      },
     );
     return CarbonHistory.fromJson(carbonObject(response));
   }
@@ -123,6 +123,12 @@ String carbonRequestError(Object error) {
       }
       final detail = body['detail'] ?? body['error'];
       if (detail is String) return detail;
+    }
+    if (error.statusCode == 404 && body == null) {
+      return 'Layanan Carbon belum tersedia di server. Silakan hubungi pengelola.';
+    }
+    if (error.statusCode == 405) {
+      return 'Layanan Carbon di server belum mendukung tindakan ini.';
     }
     return error.message;
   }

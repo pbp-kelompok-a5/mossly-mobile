@@ -12,6 +12,8 @@ import 'package:mossly_mobile/features/accounts/models/login_result.dart';
 import 'package:mossly_mobile/features/accounts/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/dashboard_responses.dart';
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -83,6 +85,8 @@ void main() {
     Future<http.Response> Function(http.Request) handler,
   ) async {
     final client = MockClient((request) async {
+      final dashboard = dashboardResponse(request);
+      if (dashboard != null) return dashboard;
       if (request.method == 'GET' && request.url.path.endsWith('/auth/me/')) {
         return http.Response(
           '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18}',
@@ -185,7 +189,9 @@ void main() {
     tester,
   ) async {
     var attempts = 0;
-    await mountApp(tester, Session(), (_) async {
+    await mountApp(tester, Session(), (request) async {
+      expect(request.method, 'POST');
+      expect(request.url.path, '/api/v1/auth/login/');
       attempts++;
       return attempts == 1
           ? http.Response('{"non_field_errors":["Kredensial salah."]}', 400)

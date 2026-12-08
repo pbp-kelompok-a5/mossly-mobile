@@ -28,10 +28,12 @@ class _CarbonLocationSearchState extends State<CarbonLocationSearch> {
   bool _searched = false;
   String? _error;
   List<CarbonLocation> _results = [];
+  String _query = '';
 
   void _changed(String input) {
     _debounce?.cancel();
     final query = input.trim();
+    _query = query;
     final revision = ++_revision;
     setState(() {
       _loading = query.length >= 2;
@@ -89,14 +91,24 @@ class _CarbonLocationSearchState extends State<CarbonLocationSearch> {
               counterText: '',
             ),
             onChanged: _changed,
+            onSubmitted: _changed,
           ),
           const SizedBox(height: 12),
           if (_loading) const LinearProgressIndicator(),
-          if (_error case final error?)
+          if (_error case final error?) ...[
             Text(
               error,
               style: carbonText(14, color: Theme.of(context).colorScheme.error),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _changed(_query),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba lagi'),
+              ),
+            ),
+          ],
           if (_searched && _error == null && _results.isEmpty)
             Text(
               'Lokasi belum ditemukan. Coba nama atau alamat lain.',

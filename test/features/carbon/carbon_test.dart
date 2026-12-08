@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:mossly_mobile/features/carbon/models/carbon_journey.dart';
 import 'package:mossly_mobile/core/api_client.dart';
 import 'package:mossly_mobile/app.dart';
 import 'package:mossly_mobile/core/session.dart';
@@ -19,6 +19,8 @@ import 'package:mossly_mobile/features/carbon/services/carbon_service.dart';
 import 'package:mossly_mobile/features/carbon/widgets/carbon_format.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/dashboard_responses.dart';
 
 Map<String, dynamic> fixture(String name) => jsonDecode(
   File('test/features/carbon/fixtures/$name.json').readAsStringSync(),
@@ -97,7 +99,7 @@ void main() {
       addTearDown(client.close);
       final service = CarbonService(ApiClient(session, httpClient: client));
       await service.getModes();
-      await service.getHistory(mode: 'sepeda', sort: 'distance');
+      await service.getHistory(mode: 'sepeda');
       expect(requests.map((r) => r.url.path), [
         '/api/v1/carbon/modes/',
         '/api/v1/carbon/trips/',
@@ -105,9 +107,60 @@ void main() {
       expect(requests.last.headers['Authorization'], 'Token test-token');
       expect(requests.last.url.queryParameters, {
         'mode': 'sepeda',
-        'sort': 'distance',
+        'sort': 'newest',
         'page': '1',
       });
+    },
+  );
+
+  test(
+    'edit and delete keep the token and update the same server trip',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final session = Session();
+      await session.signIn('test-token');
+      final requests = <http.Request>[];
+      final detail =
+          Map<String, dynamic>.from(fixture('history')['trips'][0] as Map)
+            ..addAll({
+              'origin_lat': -6.36,
+              'origin_lng': 106.83,
+              'destination_lat': -6.37,
+              'destination_lng': 106.83,
+              'duration_s': 360,
+              'route_geometry': null,
+            });
+      final client = MockClient((request) async {
+        requests.add(request);
+        return request.method == 'DELETE'
+            ? http.Response('', 204)
+            : response(detail);
+      });
+      addTearDown(client.close);
+      final service = CarbonService(ApiClient(session, httpClient: client));
+      final journey = await service.getTrip(1);
+      expect(journey.trip.durationSeconds, 360);
+      await service.saveTrip(
+        id: 1,
+        origin: const CarbonLocation('Rumah', LatLng(-6.36, 106.83)),
+        destination: const CarbonLocation('Kampus', LatLng(-6.37, 106.83)),
+        mode: 'sepeda',
+        date: DateTime(2026, 12, 8),
+        note: 'Berangkat pagi',
+      );
+      await service.deleteTrip(1);
+      expect(requests.map((r) => r.method), ['GET', 'PATCH', 'DELETE']);
+      expect(
+        requests.every((r) => r.url.path == '/api/v1/carbon/trips/1/'),
+        isTrue,
+      );
+      expect(
+        requests.every((r) => r.headers['Authorization'] == 'Token test-token'),
+        isTrue,
+      );
+      final payload = jsonDecode(requests[1].body) as Map;
+      expect(payload['note'], 'Berangkat pagi');
+      expect(payload.containsKey('emission_kg'), isFalse);
     },
   );
 
@@ -117,7 +170,6 @@ void main() {
     double width = 390,
     double textScale = 1,
     bool settle = true,
-    GlobalKey? screenshotKey,
   }) async {
     tester.view.physicalSize = Size(width, 844);
     tester.view.devicePixelRatio = 1;
@@ -143,7 +195,7 @@ void main() {
                 .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
-          home: RepaintBoundary(key: screenshotKey, child: const CarbonPage()),
+          home: const CarbonPage(),
         ),
       ),
     );
@@ -254,7 +306,7 @@ void main() {
     expect(find.text('0,0'), findsNothing);
   });
 
-  testWidgets('filter and sort send new requests to the server', (
+  testWidgets('transport dropdown sends a filtered newest-first request', (
     tester,
   ) async {
     final queries = <Map<String, String>>[];
@@ -268,18 +320,57 @@ void main() {
         return response(fixture('history'));
       },
     );
-    final chip = find.widgetWithText(ChoiceChip, 'Mobil');
-    await scrollTo(tester, chip);
-    await tester.tap(chip);
+    final filter = find.byType(DropdownButtonFormField<String>);
+    await scrollTo(tester, filter);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mobil').last);
     await tester.pumpAndSettle();
     expect(queries.last, {'mode': 'mobil', 'sort': 'newest', 'page': '1'});
-    await scrollTo(tester, find.byTooltip('Urutkan riwayat'));
-    await tester.tap(find.byTooltip('Urutkan riwayat'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Jarak terjauh').last);
-    await tester.pumpAndSettle();
-    expect(queries.last, {'mode': 'mobil', 'sort': 'distance', 'page': '1'});
+    expect(find.byTooltip('Urutkan riwayat'), findsNothing);
   });
+
+  testWidgets(
+    'delete refreshes the server summary and keeps details in the card',
+    (tester) async {
+      var deleted = false;
+      await mount(
+        tester,
+        handler: (request) async {
+          if (request.url.path.endsWith('modes/')) {
+            return response(fixture('modes'));
+          }
+          if (request.method == 'DELETE') {
+            expect(request.url.path, '/api/v1/carbon/trips/1/');
+            deleted = true;
+            return http.Response('', 204);
+          }
+          final data = fixture('history');
+          if (deleted) {
+            (data['trips'] as List).removeAt(0);
+            data['summary'] = {
+              'total_trips': 2,
+              'total_distance_km': 30.4,
+              'total_co2e_kg': 4.76,
+            };
+            data['pagination']['count'] = 2;
+          }
+          return response(data);
+        },
+      );
+      expect(find.text('Lihat detail'), findsNothing);
+      await scrollTo(tester, find.byTooltip('Hapus perjalanan').first);
+      await tester.tap(find.byTooltip('Hapus perjalanan').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ya, hapus'));
+      await tester.pumpAndSettle();
+      expect(deleted, isTrue);
+      await tester.drag(find.byType(ListView), const Offset(0, 10000));
+      await tester.pumpAndSettle();
+      expect(find.text('30,4'), findsOneWidget);
+      expect(find.text('Perjalanan dihapus.'), findsOneWidget);
+    },
+  );
 
   testWidgets('pull to refresh makes a fresh server request', (tester) async {
     var calls = 0;
@@ -334,9 +425,11 @@ void main() {
     expect(queries.last['page'], '2');
     await tester.drag(find.byType(ListView), const Offset(0, 10000));
     await tester.pumpAndSettle();
-    final chip = find.widgetWithText(ChoiceChip, 'Mobil');
-    await scrollTo(tester, chip);
-    await tester.tap(chip);
+    final filter = find.byType(DropdownButtonFormField<String>);
+    await scrollTo(tester, filter);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mobil').last);
     await tester.pumpAndSettle();
     expect(queries.last, {'mode': 'mobil', 'sort': 'newest', 'page': '1'});
   });
@@ -349,6 +442,8 @@ void main() {
       final session = Session();
       await session.signIn('test-token');
       final client = MockClient((request) async {
+        final dashboard = dashboardResponse(request);
+        if (dashboard != null) return dashboard;
         if (request.url.path.contains('/carbon/')) {
           carbonCalls++;
           return response(
@@ -375,7 +470,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.route_outlined));
       await tester.pumpAndSettle();
       expect(carbonCalls, 2);
-      expect(find.text('Setiap perjalanan punya jejak.'), findsOneWidget);
+      expect(find.text('Carbon Tracker'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.forum_outlined));
       await tester.pumpAndSettle();
       expect(find.text('Sustainability Community'), findsOneWidget);
@@ -460,6 +555,9 @@ void main() {
       await tester.tap(find.text('Catat perjalanan'));
       await tester.pumpAndSettle();
       expect(find.text('Catat perjalanan baru.'), findsOneWidget);
+      expect(find.text('Gunakan lokasi saya sebagai asal'), findsNothing);
+      expect(find.text('Pilih asal di peta'), findsOneWidget);
+      expect(find.text('Pilih tujuan di peta'), findsOneWidget);
 
       Future<void> chooseLocation(
         int field,
@@ -533,23 +631,5 @@ void main() {
     await mount(tester, width: 320, textScale: 1.6);
     await scrollTo(tester, find.text('Nol emisi langsung'));
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('capture Carbon mobile view for visual review', (tester) async {
-    final key = GlobalKey();
-    await mount(tester, screenshotKey: key);
-    await tester.runAsync(() async {
-      final outputDirectory = await Directory.systemTemp.createTemp(
-        'mossly-carbon-preview-',
-      );
-      addTearDown(() => outputDirectory.delete(recursive: true));
-      final boundary =
-          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      File('${outputDirectory.path}/carbon-mobile-preview.png')
-          .writeAsBytesSync(data!.buffer.asUint8List());
-      image.dispose();
-    });
   });
 }

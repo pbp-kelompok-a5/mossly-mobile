@@ -1,7 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../core/theme.dart';
@@ -43,6 +41,8 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
   bool? _pickOrigin;
   bool _working = false;
   String? _error;
+  String? _locationError;
+  LatLng? _pendingPoint;
 
   DateTime get _today {
     final jakarta = DateTime.now().toUtc().add(const Duration(hours: 7));
@@ -74,6 +74,7 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
       update();
       _estimate = null;
       _error = null;
+      _locationError = null;
     });
   }
 
@@ -114,16 +115,28 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
     }
   }
 
-  Future<void> _perform(Future<void> Function() action) async {
+  Future<void> _perform(
+    Future<void> Function() action, {
+    bool pickingLocation = false,
+  }) async {
     if (_working) return;
     setState(() {
       _working = true;
       _error = null;
+      _locationError = null;
     });
     try {
       await action();
     } catch (error) {
-      if (mounted) setState(() => _error = carbonRequestError(error));
+      if (mounted) {
+        setState(() {
+          if (pickingLocation) {
+            _locationError = carbonRequestError(error);
+          } else {
+            _error = carbonRequestError(error);
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _working = false);
     }
@@ -131,43 +144,13 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
 
   Future<void> _mapPick(LatLng point) async {
     final pickOrigin = _pickOrigin;
-    if (pickOrigin == null) return;
+    if (pickOrigin == null || _working) return;
+    _pendingPoint = point;
     await _perform(() async {
       final location = await widget.service.locationAt(point);
       if (mounted) _setLocation(pickOrigin, location);
-    });
+    }, pickingLocation: true);
   }
-
-  Future<void> _fromDevice() => _perform(() async {
-    late final Position position;
-    try {
-      if (!kIsWeb) {
-        var permission = await Geolocator.checkPermission();
-        if (permission == LocationPermission.denied) {
-          permission = await Geolocator.requestPermission();
-        }
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          throw StateError('Izin lokasi belum diberikan.');
-        }
-      }
-      position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
-    } catch (_) {
-      throw const FormatException(
-        'Lokasi perangkat tidak tersedia. Periksa izin lokasi atau pilih asal dari peta.',
-      );
-    }
-    if (!mounted) return;
-    final location = await widget.service.locationAt(
-      LatLng(position.latitude, position.longitude),
-    );
-    if (mounted) _setLocation(true, location);
-  });
 
   Future<void> _calculate() async {
     final origin = _origin;
@@ -246,9 +229,9 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
           ),
           body: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
+              constraints: const BoxConstraints(maxWidth: 480),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
@@ -265,7 +248,7 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
                     style: const TextStyle(
                       fontFamily: 'RedHatDisplay',
                       fontWeight: FontWeight.w700,
-                      fontSize: 36,
+                      fontSize: 26,
                       height: 1.15,
                       color: MosslyColors.moss800,
                     ),
@@ -275,37 +258,45 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
                     _editing
                         ? 'Ubah detail perjalananmu, lalu hitung ulang estimasi jika rutenya berubah.'
                         : 'Pilih lokasi dan transportasi, lalu hitung estimasinya sebelum menyimpan.',
-                    style: carbonText(16, color: MosslyColors.neutral600),
+                    style: carbonText(13, color: MosslyColors.neutral600),
                   ),
                   const SizedBox(height: 20),
                   _card([
-                    OutlinedButton.icon(
-                      onPressed: _working ? null : _fromDevice,
-                      icon: const Icon(Icons.my_location, size: 18),
-                      label: const Text('Gunakan lokasi saya sebagai asal'),
-                    ),
-                    for (final origin in [true, false])
-                      OutlinedButton.icon(
-                        onPressed: _working
-                            ? null
-                            : () => setState(() {
-                                _pickOrigin = _pickOrigin == origin
+                    LayoutBuilder(
+                      builder: (context, constraints) => Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          for (final origin in [true, false])
+                            SizedBox(
+                              width: (constraints.maxWidth - 12) / 2,
+                              child: OutlinedButton(
+                                onPressed: _working
                                     ? null
-                                    : origin;
-                                _error = null;
-                              }),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: _pickOrigin == origin
-                              ? MosslyColors.moss100
-                              : null,
-                        ),
-                        icon: SvgPicture.asset('$carbonAssets/form-pin.svg'),
-                        label: Text(
-                          origin
-                              ? 'Pilih asal di peta'
-                              : 'Pilih tujuan di peta',
-                        ),
+                                    : () => setState(() {
+                                        _pickOrigin = _pickOrigin == origin
+                                            ? null
+                                            : origin;
+                                        _error = null;
+                                        _locationError = null;
+                                        _pendingPoint = null;
+                                      }),
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: _pickOrigin == origin
+                                      ? MosslyColors.moss100
+                                      : null,
+                                ),
+                                child: Text(
+                                  origin
+                                      ? 'Pilih asal di peta'
+                                      : 'Pilih tujuan di peta',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       _pickOrigin == null
@@ -314,6 +305,37 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
                       style: carbonText(13, color: MosslyColors.neutral600),
                     ),
                     const SizedBox(height: 12),
+                    if (_working && _pickOrigin != null) ...[
+                      const LinearProgressIndicator(),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Mencari alamat titik yang dipilih…',
+                        style: carbonText(13),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (_locationError case final error?) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          error,
+                          style: carbonText(
+                            14,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _working || _pendingPoint == null
+                              ? null
+                              : () => _mapPick(_pendingPoint!),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Coba lagi titik ini'),
+                        ),
+                      ),
+                    ],
                     CarbonTripMap(
                       origin: _origin,
                       destination: _destination,
@@ -325,21 +347,14 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
                       'Pencarian lokasi dan rute oleh Geoapify.',
                       style: carbonText(12, color: MosslyColors.neutral600),
                     ),
-                    if (_working) const LinearProgressIndicator(),
+                    if (_working && _pickOrigin == null)
+                      const LinearProgressIndicator(),
                   ]),
                   const SizedBox(height: 16),
                   _card([
-                    Row(
-                      children: [
-                        SvgPicture.asset('$carbonAssets/form-route.svg'),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Detail perjalanan',
-                            style: carbonText(20, weight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      'Detail perjalanan',
+                      style: carbonText(20, weight: FontWeight.w700),
                     ),
                     const SizedBox(height: 16),
                     _locationField(true, _origin),
@@ -375,7 +390,7 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
                       controller: _note,
                       enabled: !_working,
                       maxLength: 200,
-                      minLines: 3,
+                      minLines: 2,
                       maxLines: 4,
                       decoration: _decoration('Catatan opsional'),
                     ),
@@ -411,10 +426,9 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
                     const SizedBox(height: 12),
                     _estimateNote(),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
+                    FilledButton(
                       onPressed: _working || _estimate == null ? null : _save,
-                      icon: const Icon(Icons.check),
-                      label: Text(
+                      child: Text(
                         _editing ? 'Simpan perubahan' : 'Simpan perjalanan',
                       ),
                     ),
@@ -449,18 +463,14 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
     );
   }
 
-  Widget _card(List<Widget> children) => Container(
-    decoration: carbonCardDecoration(),
-    padding: const EdgeInsets.all(18),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    ),
+  Widget _card(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: children,
   );
 
   Widget _label(String label) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
-    child: Text(label, style: carbonText(14, weight: FontWeight.w600)),
+    child: Text(label, style: carbonText(13, weight: FontWeight.w600)),
   );
 
   InputDecoration _decoration(String label) => InputDecoration(
@@ -588,7 +598,6 @@ class _CarbonTripFormState extends State<CarbonTripForm> {
 
 class CarbonEstimateCard extends StatelessWidget {
   const CarbonEstimateCard({super.key, required this.estimate});
-
   final CarbonEstimate estimate;
 
   @override
@@ -596,36 +605,56 @@ class CarbonEstimateCard extends StatelessWidget {
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: MosslyColors.moss100,
-      borderRadius: BorderRadius.circular(MosslySpace.radiusMd),
+      borderRadius: BorderRadius.circular(MosslySpace.radiusLg),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Estimasi perjalanan',
-          style: carbonText(17, weight: FontWeight.w700),
+          style: carbonText(18, weight: FontWeight.w600),
         ),
-        const SizedBox(height: 8),
-        Text('Jarak', style: carbonText(13)),
-        Text(
-          '${carbonNumber(estimate.distanceKm, decimals: 2)} km',
-          style: carbonText(20, weight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Text('Estimasi emisi CO₂e', style: carbonText(13)),
-        Text(
-          '${carbonNumber(estimate.emissionKg, decimals: 4)} kg CO₂e',
-          style: carbonText(20, weight: FontWeight.w700),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _metric(
+                'Jarak',
+                '${carbonNumber(estimate.distanceKm, decimals: 2)} km',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _metric(
+                'Emisi CO₂e',
+                '${carbonNumber(estimate.emissionKg, decimals: 4)} kg',
+              ),
+            ),
+          ],
         ),
         if (estimate.durationMinutes case final minutes?) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             'Estimasi waktu: ${carbonNumber(minutes)} menit',
-            style: carbonText(13),
+            style: carbonText(12, color: MosslyColors.neutral600),
           ),
         ],
       ],
     ),
+  );
+
+  Widget _metric(String label, String value) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: carbonText(12, color: MosslyColors.neutral600)),
+      const SizedBox(height: 4),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(value, style: carbonText(24, weight: FontWeight.w700)),
+      ),
+    ],
   );
 }
 

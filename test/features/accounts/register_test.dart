@@ -11,6 +11,8 @@ import 'package:mossly_mobile/core/session.dart';
 import 'package:mossly_mobile/features/accounts/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/dashboard_responses.dart';
+
 const user = {
   'id': 7,
   'username': 'baru',
@@ -27,7 +29,9 @@ void main() {
     Session session,
     Future<http.Response> Function(http.Request) handler,
   ) async {
-    final client = MockClient(handler);
+    final client = MockClient((request) async {
+      return dashboardResponse(request) ?? await handler(request);
+    });
     addTearDown(client.close);
     await tester.pumpWidget(
       MosslyApp(
@@ -209,6 +213,8 @@ void main() {
     var attempts = 0;
     await mount(tester, session, (request) async {
       expect(request.headers['Authorization'], 'Token profile-token');
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/v1/auth/me/');
       attempts++;
       return attempts == 1
           ? http.Response('{}', 500)
@@ -247,7 +253,9 @@ void main() {
     final session = Session();
     await session.signIn('profile-token');
     final pending = Completer<http.Response>();
-    final client = MockClient((_) => pending.future);
+    final client = MockClient((request) async {
+      return dashboardResponse(request) ?? await pending.future;
+    });
     addTearDown(client.close);
     await tester.pumpWidget(
       MosslyApp(
