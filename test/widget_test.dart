@@ -14,12 +14,21 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final session = Session();
     await session.signIn('test-token');
-    final client = MockClient(
-      (_) async => http.Response(
+    final client = MockClient((request) async {
+      if (request.url.path.endsWith('/community/threads/')) {
+        return http.Response(
+          '{"category":"","results":[],"pagination":{"page":1,"total_pages":1,"has_next":false,"has_previous":false}}',
+          200,
+        );
+      }
+      if (!request.url.path.endsWith('/auth/me/')) {
+        return http.Response('{"detail":"Not used in navigation test"}', 404);
+      }
+      return http.Response(
         '{"id":1,"username":"sheva","email":"sheva@example.test","display_name":"Sheva","umur":18}',
         200,
-      ),
-    );
+      );
+    });
     addTearDown(client.close);
     await tester.pumpWidget(
       MosslyApp(
@@ -30,7 +39,7 @@ void main() {
 
     // cek jumlah 5 widget
     expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(find.text('Personal Sustainability Dashboard'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Dashboard'), findsOneWidget);
 
     // klik ikon community
     await tester.tap(find.byIcon(Icons.forum_outlined));

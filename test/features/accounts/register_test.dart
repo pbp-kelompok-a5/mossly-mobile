@@ -27,7 +27,14 @@ void main() {
     Session session,
     Future<http.Response> Function(http.Request) handler,
   ) async {
-    final client = MockClient(handler);
+    final client = MockClient((request) {
+      if (!request.url.path.startsWith('/api/v1/auth/')) {
+        return Future.value(
+          http.Response('{"detail":"Outside this auth test"}', 404),
+        );
+      }
+      return handler(request);
+    });
     addTearDown(client.close);
     await tester.pumpWidget(
       MosslyApp(
