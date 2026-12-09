@@ -136,6 +136,35 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
   Widget build(BuildContext context) =>
       CommunityTheme(child: Builder(builder: _buildComposer));
 
+  InputDecoration _fieldDecoration({
+    required String label,
+    required String hint,
+  }) {
+    final radius = BorderRadius.circular(16);
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      alignLabelWithHint: true,
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      filled: true,
+      fillColor: const Color(0xFFFFFEFA),
+      counterText: '',
+      contentPadding: const EdgeInsets.all(16),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFCFD4C1)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: Color(0xFFCFD4C1)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: const BorderSide(color: CommunityPalette.moss, width: 1.5),
+      ),
+    );
+  }
+
   Widget _buildComposer(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
@@ -167,8 +196,13 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                 key: const ValueKey('publish-thread'),
                 onPressed: _canSubmit ? _save : null,
                 style: FilledButton.styleFrom(
+                  backgroundColor: CommunityPalette.ochre,
+                  foregroundColor: CommunityPalette.paper,
                   shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
                 ),
                 child: _saving
                     ? const SizedBox(
@@ -176,10 +210,18 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                         height: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
+                          color: CommunityPalette.paper,
                           semanticsLabel: 'Menyimpan cerita',
                         ),
                       )
-                    : Text(_editing ? 'Simpan' : 'Posting'),
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_editing ? 'Simpan' : 'Posting'),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.north_east, size: 16),
+                        ],
+                      ),
               ),
             ),
           ],
@@ -195,20 +237,23 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                   child: ListView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: EdgeInsets.fromLTRB(
-                      wide ? 16 : 0,
-                      wide ? 24 : 0,
-                      wide ? 16 : 0,
-                      32,
-                    ),
+                    padding: EdgeInsets.fromLTRB(16, wide ? 24 : 16, 16, 24),
                     children: [
                       Container(
+                        key: const ValueKey('thread-composer-card'),
                         decoration: BoxDecoration(
                           color: scheme.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(wide ? 24 : 0),
-                          border: wide
-                              ? Border.all(color: scheme.outlineVariant)
-                              : null,
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: scheme.outlineVariant),
+                          boxShadow: [
+                            BoxShadow(
+                              color: CommunityPalette.line.withValues(
+                                alpha: .35,
+                              ),
+                              offset: const Offset(0, 5),
+                              blurRadius: 0,
+                            ),
+                          ],
                         ),
                         padding: EdgeInsets.all(wide ? 28 : 20),
                         child: Form(
@@ -256,17 +301,12 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                                 textCapitalization:
                                     TextCapitalization.sentences,
                                 textInputAction: TextInputAction.next,
-                                style: text.titleLarge?.copyWith(
-                                  fontWeight: FontWeight.w700,
+                                style: text.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                decoration: const InputDecoration(
-                                  hintText: 'Judul cerita',
-                                  semanticCounterText: 'Maksimal 255 karakter',
-                                  counterText: '',
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
+                                decoration: _fieldDecoration(
+                                  label: 'Judul cerita',
+                                  hint: 'Beri judul singkat',
                                 ),
                                 validator: (value) =>
                                     value == null || value.trim().isEmpty
@@ -275,25 +315,21 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                                     ? 'Judul maksimal 255 karakter.'
                                     : null,
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 20),
                               TextFormField(
                                 key: const ValueKey('thread-body'),
                                 controller: _body,
                                 enabled: !_saving,
                                 maxLength: 5000,
-                                minLines: 7,
+                                minLines: 5,
                                 maxLines: null,
                                 textCapitalization:
                                     TextCapitalization.sentences,
                                 keyboardType: TextInputType.multiline,
                                 style: text.bodyLarge?.copyWith(height: 1.65),
-                                decoration: const InputDecoration(
-                                  hintText: 'Apa cerita hijaumu hari ini?',
-                                  counterText: '',
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
+                                decoration: _fieldDecoration(
+                                  label: 'Ceritamu',
+                                  hint: 'Apa yang ingin kamu bagikan?',
                                 ),
                                 validator: (value) =>
                                     value == null || value.trim().isEmpty
@@ -353,10 +389,12 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                                         color: scheme.primary,
                                       ),
                                       const SizedBox(width: 6),
-                                      Text(
-                                        'Semua anggota Mossly',
-                                        style: text.labelMedium?.copyWith(
-                                          color: scheme.primary,
+                                      Flexible(
+                                        child: Text(
+                                          'Semua anggota Mossly',
+                                          style: text.labelMedium?.copyWith(
+                                            color: scheme.primary,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -421,15 +459,6 @@ class _ThreadFormPageState extends State<ThreadFormPage> {
                                       ),
                               ),
                             ],
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                        child: Text(
-                          'Satu cerita kecil bisa menginspirasi langkah baik berikutnya.',
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
