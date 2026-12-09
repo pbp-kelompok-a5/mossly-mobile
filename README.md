@@ -174,3 +174,21 @@ Pengkritisan dan verifikasi. Hasil AI tidak selalu langsung sesuai dengan kondis
 - Kartu composer yang lebih sempit menyebabkan overflow 18 px pada layar 320 px dengan teks diperbesar. Label diperbaiki menggunakan Flexible, lalu pengujian diulang.
 - Aset font yang tersedia belum otomatis diterapkan pada Community, sehingga ditambahkan tema khusus tanpa mengubah modul lain.
 Test otomatis memeriksa respons API, validasi, state, cache, dan layout, tetapi belum sepenuhnya membuktikan kelancaran animasi atau keberhasilan seluruh alur di PWS. Pemeriksaan visual dan pengujian menggunakan akun nyata tetap diperlukan. Perbaikan kode juga dibantu AI; pemilik modul tetap bertanggung jawab memahami implementasi, meninjau perubahan, dan memperoleh peer review sebelum merge.
+
+
+## AI Disclosure — Personal Sustainability Dashboard (Fildza Hasnalia Nabila)
+
+**Penggunaan AI**
+
+Dalam proses pengembangan modul Personal Sustainability Dashboard, saya menggunakan Claude (Anthropic) sebagai asisten untuk membantu proses implementasi dan memahami berbagai aspek teknis dalam pengembangan aplikasi menggunakan Flutter.
+
+AI digunakan untuk membantu beberapa hal berikut:
+- Pengembangan tampilan Dashboard, meliputi hero section, kartu ringkasan informasi, dan koleksi badge berdasarkan kebutuhan fitur dan rancangan desain.
+- Pemberian penjelasan dan alternatif penggunaan widget Flutter dalam menyusun layout serta komponen tampilan aplikasi.
+- Pemahaman mengenai integrasi aplikasi Flutter dengan endpoint Django REST Framework, termasuk proses pengambilan dan pengolahan data JSON dari respons API.
+- Penanganan berbagai kondisi pemuatan data, seperti loading, error, dan data kosong.
+- Penelusuran penyebab kesalahan serta pemahaman terhadap alternatif solusi ketika menghadapi kendala selama proses pengembangan.
+
+**Implementasi dan Pengujian**
+
+Hasil implementasi disesuaikan dengan kebutuhan modul Dashboard, rancangan desain, dan struktur proyek aplikasi Mossly. Pengujian dilakukan melalui Chrome menggunakan akun yang terhubung dengan situs web PWS, terutama untuk memeriksa tampilan dan proses pemuatan data Dashboard.
