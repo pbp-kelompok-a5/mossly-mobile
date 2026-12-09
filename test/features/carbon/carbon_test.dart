@@ -438,10 +438,13 @@ void main() {
     'Carbon loads only when its tab opens and keeps other modules working',
     (tester) async {
       var carbonCalls = 0;
+      var communityCalls = 0;
       SharedPreferences.setMockInitialValues({});
       final session = Session();
       await session.signIn('test-token');
       final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.headers['Authorization'], 'Token test-token');
         final dashboard = dashboardResponse(request);
         if (dashboard != null) return dashboard;
         if (request.url.path.contains('/carbon/')) {
@@ -450,14 +453,32 @@ void main() {
             fixture(request.url.path.endsWith('modes/') ? 'modes' : 'history'),
           );
         }
+        if (request.url.path == '/api/v1/community/threads/') {
+          communityCalls++;
+          return response({
+            'category': '',
+            'results': [],
+            'pagination': {
+              'page': 1,
+              'total_pages': 1,
+              'has_next': false,
+              'has_previous': false,
+            },
+          });
+        }
+        if (request.url.path == '/api/v1/auth/me/') {
+          return response({
+            'id': 1,
+            'username': 'review',
+            'email': 'review@example.test',
+            'display_name': 'Review',
+            'umur': 18,
+            'is_onboarded': true,
+          });
+        }
         return response({
-          'id': 1,
-          'username': 'review',
-          'email': 'review@example.test',
-          'display_name': 'Review',
-          'umur': 18,
-          'is_onboarded': true,
-        });
+          'detail': 'Unexpected request in navigation test',
+        }, 404);
       });
       addTearDown(client.close);
       await tester.pumpWidget(
@@ -468,13 +489,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(carbonCalls, 0);
+      expect(communityCalls, 0);
       await tester.tap(find.byIcon(Icons.route_outlined));
       await tester.pumpAndSettle();
       expect(carbonCalls, 2);
+      expect(communityCalls, 0);
       expect(find.text('Carbon Tracker'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.forum_outlined));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(AppBar, 'Komunitas'), findsOneWidget);
+      expect(find.text('Sustainability Community'), findsOneWidget);
+      expect(
+        find.byTooltip('Muat ulang komunitas').hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Cerita belum bisa dimuat'), findsNothing);
+      expect(communityCalls, 1);
+      expect(carbonCalls, 2);
       expect(tester.takeException(), isNull);
     },
   );
