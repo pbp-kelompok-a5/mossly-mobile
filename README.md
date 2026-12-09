@@ -130,12 +130,6 @@ flutter analyze
 flutter test test/features/carbon/carbon_test.dart
 ```
 
-### AI Disclosure — Carbon CP1 (Callysta Arviana)
-
-ChatGPT/Codex digunakan untuk menelaah `API_GUIDE.md`, `PROMPTS.md`, kode Carbon yang sudah ada, dan desain Figma; membantu implementasi endpoint DRF, model dan service Flutter, halaman riwayat, serta pengujiannya. Verifikasi mencakup kontrak JSON, kepemilikan data, filter, urutan, pagination, penanganan kegagalan, dan navigasi antar modul. Kode perlu dipahami oleh pemilik modul untuk penjelasan saat demo.
-
-Implementasi form Carbon menggunakan definisi frame mobile Figma dan menggunakan kembali validasi dan perhitungan rute Django. Verifikasi mencakup pencarian dan estimasi Geoapify serta alur CRUD Carbon.
-
 ## AI Disclosure — Accounts (Sheva Aquila Mahardika)
 
 **Cakupan dan strategi prompt.**
@@ -192,3 +186,26 @@ AI digunakan untuk membantu beberapa hal berikut:
 **Implementasi dan Pengujian**
 
 Hasil implementasi disesuaikan dengan kebutuhan modul Dashboard, rancangan desain, dan struktur proyek aplikasi Mossly. Pengujian dilakukan melalui Chrome menggunakan akun yang terhubung dengan situs web PWS, terutama untuk memeriksa tampilan dan proses pemuatan data Dashboard.
+
+## AI Disclosure - Carbon (Callysta Arviana)
+1. Cakupan penggunaan AI dan strategi prompt
+AI yang digunakan adalah ChatGPT Codex sebagai asisten pengembangan modul Carbon Footprint Tracker.
+
+Saya menentukan kebutuhan dan batasan fitur, memberikan referensi desain, serta mengerjakan dan memperhatikan hasil implementasi apakah sudah sesuai dengan aplikasi yang ingin dibuat. Pengembangan dilakukan secara bertahap dengan menyertakan kode terkait, screenshot, pesan error, dan hasil pengujian sebagai konteks prompt.
+
+Beberapa keputusan yang saya tentukan adalah penyederhanaan filter transportasi, penggabungan detail perjalanan ke kartu riwayat, penghapusan penggunaan GPS perangkat, serta mempertahankan pencarian alamat dan pemilihan titik peta. Saya menentukan tampilan mobile untuk mempertahankan identitas visual Mossly dan kode tetap mudah dipahami.
+
+Bantuan AI mencakup:
+- Menelaah kebutuhan tugas dan alur integrasi Flutter dengan API Django.
+- Membantu penyesuaian desain mobile dan memberikan ide untuk melakukan revisi kode Carbon.
+- Menjelaskan serta memperbaiki test dan membantu menelusuri pesan error.
+Saya menjalankan pengujian dan build pada lingkungan lokal, melaporkan masalah yang ditemukan, serta melakukan commit, push, dan merge melalui Git dan GitHub.
+
+2. Pengkritisan terhadap AI dan verifikasi
+Saya tidak langsung menerima kesimpulan AI bahwa aplikasi sudah selesai. Saat mencoba pencarian alamat dan pemilihan titik peta, saya masih menemukan error 404, meskipun pemeriksaan lokal sebelumnya berhasil. Saya melakukan penelusuran ulang, yang menunjukkan bahwa endpoint backend belum terdeploy ke PWS. Kasus ini memperlihatkan bahwa keberhasilan test lokal belum membuktikan integrasi dengan server berjalan.
+
+Dua test navigasi juga gagal setelah perubahan header Community tergabung. Test masih bergantung pada posisi judul di dalam AppBar. Penyesuaiannya perlu mempertahankan tujuan pengujian, yaitu memastikan halaman berhasil dibuka dan menerima respons API yang sesuai, bukan sekadar mengganti ekspektasi agar test lulus. Respons mock juga harus dibedakan berdasarkan endpoint agar tidak menutupi kesalahan data.
+
+Saya turut meminta rekomendasi AI dicocokkan dengan panduan resmi. Contohnya, Bitrise sempat disebut wajib, padahal panduan membolehkan Bitrise atau GitHub Actions. Karena itu, penjelasan AI tentang ketentuan tugas tetap perlu diperiksa kembali.
+
+Hasil analyzer, test otomatis, dan build APK memiliki batas pembuktian masing-masing. Pengujian langsung tetap diperlukan untuk memeriksa estimasi, penyimpanan, perubahan, penghapusan, dan sinkronisasi data dengan web. Saya bertanggung jawab untuk meninjau hasil bantuan dan memahami kode yang dikumpulkan.
