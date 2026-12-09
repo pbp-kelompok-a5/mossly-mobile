@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/api_client.dart';
 import '../../../core/session.dart';
+import '../../../core/theme.dart';
 import '../models/community_thread.dart';
 import '../services/community_cache.dart';
 import '../services/community_controller.dart';
@@ -133,13 +134,43 @@ class _CommunityPageState extends State<CommunityPage> {
           final offline = controller.feed?.offline ?? false;
           final feed = Scaffold(
             appBar: AppBar(
-              title: const Text('Komunitas'),
+              automaticallyImplyLeading: false,
+              toolbarHeight: 64,
+              titleSpacing: 20,
+              title: Row(
+                children: [
+                  Image.asset(
+                    'assets/branding/mossly-mark.png',
+                    width: 36,
+                    height: 36,
+                    excludeFromSemantics: true,
+                  ),
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      'mossly',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'RedHatDisplay',
+                        fontSize: 25,
+                        fontWeight: FontWeight.w700,
+                        color: MosslyColors.moss800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               actions: [
                 IconButton(
                   onPressed: controller.loading ? null : _refresh,
                   tooltip: 'Muat ulang komunitas',
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    color: MosslyColors.moss500,
+                  ),
                 ),
+                const SizedBox(width: 8),
               ],
             ),
             floatingActionButton: FloatingActionButton.extended(
