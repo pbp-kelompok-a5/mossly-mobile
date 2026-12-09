@@ -456,6 +456,7 @@ void main() {
           'email': 'review@example.test',
           'display_name': 'Review',
           'umur': 18,
+          'is_onboarded': true,
         });
       });
       addTearDown(client.close);
@@ -473,7 +474,7 @@ void main() {
       expect(find.text('Carbon Tracker'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.forum_outlined));
       await tester.pumpAndSettle();
-      expect(find.text('Sustainability Community'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Komunitas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

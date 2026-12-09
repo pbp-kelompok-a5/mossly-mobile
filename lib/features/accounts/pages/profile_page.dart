@@ -9,10 +9,13 @@ import '../models/account_user.dart';
 import '../widgets/auth_error.dart';
 import '../widgets/auth_layout.dart';
 import '../widgets/auth_theme.dart';
+import 'account_preferences_page.dart';
+import 'delete_account_page.dart';
 
-/// Profil akun aktif dan logout; pengaturan onboarding menyusul.
+/// Profil akun aktif dan logout.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.initialUser});
+  final AccountUser? initialUser;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -25,7 +28,9 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _profile ??= _fetchProfile();
+    _profile ??= widget.initialUser == null
+        ? _fetchProfile()
+        : Future.value(widget.initialUser);
   }
 
   Future<AccountUser> _fetchProfile() async {
@@ -49,6 +54,26 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   String? _error;
+
+  Future<void> _editProfile(AccountUser user) async {
+    final saved = await Navigator.of(context).push<AccountUser>(
+      MaterialPageRoute(
+        builder: (context) => AccountPreferencesPage(
+          user: user,
+          editingProfile: true,
+          onCompleted: (updated) => Navigator.of(context).pop(updated),
+        ),
+      ),
+    );
+    if (mounted && saved != null) {
+      setState(() {
+        _profile = Future.value(saved);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil disimpan.')),
+      );
+    }
+  }
 
   Future<void> _logout() async {
     if (_loading) {
@@ -87,29 +112,22 @@ class _ProfilePageState extends State<ProfilePage> {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      appBar: AppBar(
+        title: const Text('Profil'),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _reloadProfile,
+            tooltip: 'Muat ulang profil',
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: AuthLayout(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: const EdgeInsets.all(MosslySpace.s3),
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(MosslySpace.radiusMd),
-                  ),
-                  child: Icon(
-                    Icons.person_outline,
-                    color: scheme.onPrimaryContainer,
-                    size: 28,
-                  ),
-                ),
-              ),
-              const SizedBox(height: MosslySpace.s6),
               Text('Kamu sudah masuk', style: text.headlineSmall),
               const SizedBox(height: MosslySpace.s4),
               FutureBuilder<AccountUser>(
@@ -145,6 +163,25 @@ class _ProfilePageState extends State<ProfilePage> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Semantics(
+                        label:
+                            'Avatar ${switch (user.avatar) {
+                              'leaf' => 'Daun',
+                              'tree' => 'Pohon',
+                              _ => 'Tunas',
+                            }}',
+                        child: CircleAvatar(
+                          backgroundColor: scheme.primaryContainer,
+                          foregroundColor: scheme.onPrimaryContainer,
+                          radius: 28,
+                          child: Icon(switch (user.avatar) {
+                            'leaf' => Icons.eco_outlined,
+                            'tree' => Icons.park_outlined,
+                            _ => Icons.spa_outlined,
+                          }, size: 32),
+                        ),
+                      ),
+                      const SizedBox(height: MosslySpace.s4),
                       Text(user.displayName, style: text.titleLarge),
                       const SizedBox(height: MosslySpace.s2),
                       Text('@${user.username}'),
@@ -156,6 +193,39 @@ class _ProfilePageState extends State<ProfilePage> {
                         const SizedBox(height: MosslySpace.s2),
                         Text('Umur: ${user.age} tahun'),
                       ],
+                      const SizedBox(height: MosslySpace.s4),
+                      Text(
+                        'Moda transportasi utama: ${user.primaryMode?.name ?? 'Belum memilih'}',
+                      ),
+                      const SizedBox(height: MosslySpace.s2),
+                      Text(
+                        'Area fokus: ${user.focusAreas.isEmpty ? 'Belum memilih' : user.focusAreas.map((area) => area[0].toUpperCase() + area.substring(1)).join(', ')}',
+                      ),
+                      const SizedBox(height: MosslySpace.s2),
+                      Text(
+                        'Bagikan achievement ke komunitas: ${user.shareAchievements ? 'Aktif' : 'Nonaktif'}',
+                      ),
+                      const SizedBox(height: MosslySpace.s6),
+                      FilledButton.icon(
+                        onPressed: _loading ? null : () => _editProfile(user),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit profil'),
+                      ),
+                      TextButton(
+                        onPressed: _loading
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => DeleteAccountPage(
+                                    username: user.username,
+                                  ),
+                                ),
+                              ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: scheme.error,
+                        ),
+                        child: const Text('Hapus akun'),
+                      ),
                     ],
                   );
                 },

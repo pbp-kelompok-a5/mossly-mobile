@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,10 +20,16 @@ const user = {
   'email': 'baru@example.test',
   'display_name': 'Nama Baru',
   'umur': 18,
+  'is_onboarded': true,
 };
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  EditableText editable(WidgetTester tester, Finder field) =>
+      tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
 
   Future<void> mount(
     WidgetTester tester,
@@ -32,8 +39,9 @@ void main() {
     final client = MockClient((request) async {
       final dashboard = dashboardResponse(request);
       if (dashboard != null) return dashboard;
-      if (!request.url.path.startsWith('/api/v1/auth/')) {
-        return http.Response('{"detail":"Outside this auth test"}', 404);
+      if (!request.url.path.startsWith('/api/v1/auth/') &&
+          request.url.path != '/api/v1/carbon/modes/') {
+        return http.Response('{"detail":"Outside Accounts test"}', 404);
       }
       return handler(request);
     });
@@ -77,6 +85,64 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'Kata sandi dan konfirmasi bisa dihapus dengan Backspace dan tombol hapus',
+    (tester) async {
+      var requests = 0;
+      await mount(tester, Session(), (_) async {
+        requests++;
+        return http.Response('{}', 400);
+      });
+      await openRegister(tester);
+      for (final label in ['Kata sandi', 'Konfirmasi kata sandi']) {
+        await enter(tester, label, 'Rahasia123');
+        final field = find.widgetWithText(TextFormField, label);
+        final controller = tester.widget<TextFormField>(field).controller!;
+        await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+        await tester.pumpAndSettle();
+        expect(controller.text, 'Rahasia12');
+        final clear = find.byTooltip(
+          label == 'Kata sandi'
+              ? 'Hapus kata sandi'
+              : 'Hapus konfirmasi kata sandi',
+        );
+        await tester.ensureVisible(clear);
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        expect(controller.text, isEmpty);
+        expect(editable(tester, field).focusNode.hasFocus, true);
+        await tester.enterText(field, 'Baru45678');
+        expect(controller.text, 'Baru45678');
+      }
+      expect(requests, 0);
+    },
+  );
+
+  testWidgets(
+    'Tombol mata mempertahankan posisi kursor dan kata sandi tetap bisa diedit',
+    (tester) async {
+      await mount(tester, Session(), (_) async => http.Response('{}', 400));
+      await openRegister(tester);
+      await enter(tester, 'Kata sandi', 'Rahasia123');
+      final field = find.widgetWithText(TextFormField, 'Kata sandi');
+      final controller = tester.widget<TextFormField>(field).controller!;
+      controller.selection = const TextSelection.collapsed(offset: 4);
+      await tester.tap(find.byTooltip('Tampilkan kata sandi'));
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Rahasia123');
+      expect(controller.selection.baseOffset, 4);
+      expect(editable(tester, field).focusNode.hasFocus, true);
+      expect(editable(tester, field).obscureText, false);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(controller.text, 'Rahsia123');
+      await tester.tap(find.byTooltip('Sembunyikan kata sandi'));
+      await tester.pumpAndSettle();
+      expect(editable(tester, field).obscureText, true);
+      expect(controller.text, 'Rahsia123');
+    },
+  );
 
   testWidgets('Daftar membuat sesi, memuat profil sendiri, lalu dapat logout', (
     tester,
@@ -157,6 +223,38 @@ void main() {
   });
 
   testWidgets(
+    'Akun baru masuk onboarding; tombol kembali tidak membuka register',
+    (tester) async {
+      final session = Session();
+      final incomplete = {...user, 'is_onboarded': false};
+      await mount(tester, session, (request) async {
+        if (request.url.path.endsWith('/register/')) {
+          return http.Response(
+            jsonEncode({'token': 'new-token', 'user': incomplete}),
+            201,
+          );
+        }
+        if (request.url.path.endsWith('/me/')) {
+          return http.Response(jsonEncode(incomplete), 200);
+        }
+        expect(request.url.path, '/api/v1/carbon/modes/');
+        return http.Response('{"modes":[]}', 200);
+      });
+      await openRegister(tester);
+      await fill(tester);
+      await submit(tester);
+      expect(session.isLoggedIn, true);
+      expect(find.text('Langkah awalmu'), findsOneWidget);
+      expect(find.text('Daftar akun'), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Langkah awalmu'), findsOneWidget);
+      expect(find.text('Daftar akun'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'Error email/username dari Django ditampilkan dan dapat dicoba lagi',
     (tester) async {
       final session = Session();
@@ -225,10 +323,11 @@ void main() {
           ? http.Response('{}', 500)
           : http.Response(jsonEncode(user), 200);
     });
-    await tester.tap(find.byIcon(Icons.person_outline).last);
-    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
     await tester.ensureVisible(find.text('Coba lagi'));
     await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
     expect(find.text('Nama Baru'), findsOneWidget);
     expect(attempts, 2);
@@ -269,10 +368,11 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.person_outline).last);
-    await tester.pump();
+    expect(find.byType(NavigationBar), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     pending.complete(http.Response(jsonEncode(user), 200));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.person_outline).last);
     await tester.pumpAndSettle();
     expect(find.text('Nama Baru'), findsOneWidget);
   });

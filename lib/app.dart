@@ -5,7 +5,7 @@ import 'core/api_client.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/accounts/pages/login_page.dart';
-import 'shell/home_shell.dart';
+import 'features/accounts/widgets/account_gate.dart';
 
 class MosslyApp extends StatelessWidget {
   const MosslyApp({super.key, required this.session, this.apiClient});
@@ -26,8 +26,9 @@ class MosslyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildMosslyTheme(),
         home: Consumer<Session>(
-          builder: (context, session, child) =>
-              session.isLoggedIn ? const HomeShell() : const LoginPage(),
+          builder: (context, session, child) => session.isLoggedIn
+              ? AccountGate(key: ValueKey(session.token), token: session.token!)
+              : const LoginPage(),
         ),
       ),
     );

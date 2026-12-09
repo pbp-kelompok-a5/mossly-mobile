@@ -25,12 +25,16 @@ class _RegisterPageState extends State<RegisterPage> {
   final _age = TextEditingController();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
+  final _passwordFocus = FocusNode();
+  final _confirmationFocus = FocusNode();
   bool _loading = false;
   bool _obscure = true;
   String? _error;
 
   @override
   void dispose() {
+    _passwordFocus.dispose();
+    _confirmationFocus.dispose();
     for (final controller in [
       _username,
       _email,
@@ -92,6 +96,58 @@ class _RegisterPageState extends State<RegisterPage> {
 
   String? _required(String? value) =>
       value == null || value.trim().isEmpty ? 'Bagian ini wajib diisi.' : null;
+
+  void _togglePasswordVisibility() {
+    final confirmationFocused = _confirmationFocus.hasFocus;
+    final focus = confirmationFocused ? _confirmationFocus : _passwordFocus;
+    final controller = confirmationFocused ? _confirmation : _password;
+    final selection = controller.selection;
+    setState(() => _obscure = !_obscure);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      focus.requestFocus();
+      controller.selection = selection.isValid
+          ? selection
+          : TextSelection.collapsed(offset: controller.text.length);
+    });
+  }
+
+  Widget _passwordActions(
+    TextEditingController controller,
+    FocusNode focus, {
+    required String clearLabel,
+    bool showVisibility = false,
+  }) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: controller,
+    builder: (context, value, child) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (value.text.isNotEmpty)
+          IconButton(
+            tooltip: clearLabel,
+            onPressed: _loading
+                ? null
+                : () {
+                    controller.clear();
+                    focus.requestFocus();
+                  },
+            icon: const Icon(Icons.clear),
+          ),
+        if (showVisibility)
+          IconButton(
+            tooltip: _obscure
+                ? 'Tampilkan kata sandi'
+                : 'Sembunyikan kata sandi',
+            onPressed: _loading ? null : _togglePasswordVisibility,
+            icon: Icon(
+              _obscure
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+          ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +247,8 @@ class _RegisterPageState extends State<RegisterPage> {
                   const SizedBox(height: MosslySpace.s4),
                   TextFormField(
                     controller: _password,
+                    focusNode: _passwordFocus,
+                    keyboardType: TextInputType.visiblePassword,
                     enabled: !_loading,
                     obscureText: _obscure,
                     autofillHints: const [AutofillHints.newPassword],
@@ -199,18 +257,11 @@ class _RegisterPageState extends State<RegisterPage> {
                     textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       labelText: 'Kata sandi',
-                      suffixIcon: IconButton(
-                        tooltip: _obscure
-                            ? 'Tampilkan kata sandi'
-                            : 'Sembunyikan kata sandi',
-                        onPressed: _loading
-                            ? null
-                            : () => setState(() => _obscure = !_obscure),
-                        icon: Icon(
-                          _obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
+                      suffixIcon: _passwordActions(
+                        _password,
+                        _passwordFocus,
+                        clearLabel: 'Hapus kata sandi',
+                        showVisibility: true,
                       ),
                     ),
                     validator: (value) => value != null && value.length >= 8
@@ -220,6 +271,8 @@ class _RegisterPageState extends State<RegisterPage> {
                   const SizedBox(height: MosslySpace.s4),
                   TextFormField(
                     controller: _confirmation,
+                    focusNode: _confirmationFocus,
+                    keyboardType: TextInputType.visiblePassword,
                     enabled: !_loading,
                     obscureText: _obscure,
                     autofillHints: const [AutofillHints.newPassword],
@@ -227,8 +280,13 @@ class _RegisterPageState extends State<RegisterPage> {
                     enableSuggestions: false,
                     textInputAction: TextInputAction.done,
                     onFieldSubmitted: (_) => _register(),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Konfirmasi kata sandi',
+                      suffixIcon: _passwordActions(
+                        _confirmation,
+                        _confirmationFocus,
+                        clearLabel: 'Hapus konfirmasi kata sandi',
+                      ),
                     ),
                     validator: (value) =>
                         value != null &&
