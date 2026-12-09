@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/theme.dart';
 
@@ -65,22 +66,21 @@ TextStyle habitsHeading(double size) => TextStyle(
   color: MosslyColors.moss800,
 );
 
-/// Logo + tulisan "mossly" di kiri atas, sama dengan header modul lain.
+/// Logo Mossly di kiri atas. Aset dan ukurannya sama dengan logo di
+/// Carbon dan Dashboard (CarbonBrand).
 class HabitsBrand extends StatelessWidget {
   const HabitsBrand({super.key});
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Image.asset(
-        'assets/branding/mossly-mark.png',
-        width: 36,
-        height: 36,
-        excludeFromSemantics: true,
-      ),
-      const SizedBox(width: MosslySpace.s2),
-      Text('mossly', style: habitsHeading(25)),
-    ],
+  Widget build(BuildContext context) => Align(
+    // Tanpa Align, Column stretch akan meregangkan logo selebar layar
+    alignment: Alignment.centerLeft,
+    child: SvgPicture.asset(
+      'assets/branding/mossly-logo.svg',
+      width: 143,
+      height: 38,
+      semanticsLabel: 'Mossly',
+    ),
   );
 }
 
