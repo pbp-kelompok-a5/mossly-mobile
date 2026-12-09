@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import 'config.dart';
 import 'session.dart';
 
@@ -26,33 +28,53 @@ class ApiException implements Exception {
 /// [path] ditulis tanpa awalan /api/v1 dan diakhiri garis miring
 class ApiClient {
   ApiClient(this._session, {http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+    : _http = httpClient ?? http.Client();
 
   final Session _session;
   final http.Client _http;
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
-    return _decode(await _http.get(_uri(path, query), headers: _headers));
+    return _request(
+      (headers) => _http.get(_uri(path, query), headers: headers),
+    );
   }
 
   Future<dynamic> post(String path, {Object? body}) async {
-    return _decode(await _http.post(
-      _uri(path),
-      headers: _headers,
-      body: jsonEncode(body ?? <String, dynamic>{}),
-    ));
+    return _request(
+      (headers) => _http.post(
+        _uri(path),
+        headers: headers,
+        body: jsonEncode(body ?? <String, dynamic>{}),
+      ),
+    );
   }
 
   Future<dynamic> patch(String path, {Object? body}) async {
-    return _decode(await _http.patch(
-      _uri(path),
-      headers: _headers,
-      body: jsonEncode(body ?? <String, dynamic>{}),
-    ));
+    return _request(
+      (headers) => _http.patch(
+        _uri(path),
+        headers: headers,
+        body: jsonEncode(body ?? <String, dynamic>{}),
+      ),
+    );
   }
 
   Future<dynamic> delete(String path) async {
-    return _decode(await _http.delete(_uri(path), headers: _headers));
+    return _request((headers) => _http.delete(_uri(path), headers: headers));
+  }
+
+  Future<dynamic> _request(
+    Future<http.Response> Function(Map<String, String>) send,
+  ) async {
+    final token = _session.token;
+    final response = await send(_headers(token));
+    // A late response from an old session must not sign out a newer account.
+    if (response.statusCode == 401 &&
+        token != null &&
+        _session.token == token) {
+      await _session.signOut();
+    }
+    return _decode(response);
   }
 
   Uri _uri(String path, [Map<String, dynamic>? query]) {
@@ -65,8 +87,7 @@ class ApiClient {
     );
   }
 
-  Map<String, String> get _headers {
-    final token = _session.token;
+  Map<String, String> _headers(String? token) {
     return <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json',

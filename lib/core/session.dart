@@ -61,6 +61,32 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Discard author snapshots after profile edits, including in-flight writes.
+  Future<void> refreshCommunityCache() async {
+    final token = _token;
+    if (token == null) return;
+    final previousScope = _communityScope;
+    final nextScope = _newScope();
+    _communityScope = nextScope;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (previousScope != null) {
+        for (final key in prefs.getKeys().where(
+          (key) =>
+              key.startsWith('community_v2:') &&
+              key.endsWith(':$previousScope'),
+        )) {
+          await prefs.remove(key);
+        }
+      }
+      if (_token == token && _communityScope == nextScope) {
+        await prefs.setString('community_session_scope', nextScope);
+      }
+    } catch (_) {
+      // A cache storage failure must not undo a successful server profile save.
+    }
+  }
+
   Future<void> _clearCommunityCache(SharedPreferences prefs) async {
     for (final key in prefs.getKeys().where(
       (key) => key.startsWith('community_v2:'),
