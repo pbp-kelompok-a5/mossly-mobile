@@ -73,7 +73,7 @@ Aplikasi tidak menyimpan data sendiri. Semua data dibaca dari dan dikirim ke sit
 
 ## 🔗 Tautan
 
-- **Desain Figma:** https://www.figma.com/design/xMVSWGoAmsCNbc0IrEX4gX/PBP-LETSGOOO?node-id=1-2&t=x38m96qwHWQtBWqr-1 *(halaman desain mobile menyusul)*
+- **Desain Figma:** https://www.figma.com/design/xMVSWGoAmsCNbc0IrEX4gX/PBP-LETSGOOO?node-id=1-2&t=x38m96qwHWQtBWqr-1 *(halaman desain mobile ditandai: Mobile · Modul)*
 - **Situs web (PWS):** https://tania-ju-mossly.pws.cs.ui.ac.id/
 - **Repositori web:** https://github.com/pbp-kelompok-a5/mossly
 - **Video Promosi:** https://youtu.be/rLX52ac1xN8
