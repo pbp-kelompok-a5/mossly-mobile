@@ -34,7 +34,7 @@ Modul ini memungkinkan pengguna mencatat perjalanan sehari-hari dan menghitung e
 
 3. **Sustainable Habit & Goal Tracker**  
 *Dikerjakan oleh Tania Ju*  
-Tab **Habit** · `lib/features/habits/`  
+Tab **Habit & Goal** · `lib/features/habits/`  
 Modul ini membantu pengguna membangun kebiasaan berkelanjutan sekaligus mencapai target spesifik. Pada bagian *Habit*, pengguna dapat membuat, mengedit, dan menghapus kebiasaan harian yang bersifat *recurring* (misalnya membawa tumbler atau memilah sampah), melakukan dan membatalkan *check-in*, serta melihat status hari ini dan *streak* setiap kebiasaan. Pada bagian *Goal*, pengguna dapat membuat target dengan *deadline* tertentu (misalnya "naik transportasi umum 20 kali dalam sebulan"), mencatat progres, dan mencentang item *checklist*, dengan *progress bar* untuk memantau penyelesaiannya. Setiap kali sebuah *goal* selesai atau sebuah *habit* mencapai *milestone streak* tertentu, pencapaian tersebut direkap oleh modul *Personal Sustainability Dashboard*.
 
     **Perubahan scope:** riwayat habit dan goal serta fitur mengedit dan menghapus *goal* tidak dibuat di aplikasi mobile, semuanya tetap tersedia di situs web.
@@ -76,7 +76,7 @@ Aplikasi tidak menyimpan data sendiri. Semua data dibaca dari dan dikirim ke sit
 - **Desain Figma:** https://www.figma.com/design/xMVSWGoAmsCNbc0IrEX4gX/PBP-LETSGOOO?node-id=1-2&t=x38m96qwHWQtBWqr-1 *(halaman desain mobile menyusul)*
 - **Situs web (PWS):** https://tania-ju-mossly.pws.cs.ui.ac.id/
 - **Repositori web:** https://github.com/pbp-kelompok-a5/mossly
-- **APK:** *menyusul*
+- **Video Promosi:** https://youtu.be/rLX52ac1xN8
 
 ## 🗂️ Struktur Proyek
 
@@ -132,7 +132,7 @@ flutter test test/features/carbon/carbon_test.dart
 
 ### AI Disclosure — Carbon CP1 (Callysta Arviana)
 
-ChatGPT/Codex digunakan untuk menelaah `API_GUIDE.md`, `PROMPTS.md`, kode Carbon yang sudah ada, dan desain Figma; membantu implementasi endpoint DRF, model dan service Flutter, halaman riwayat, serta pengujiannya. Verifikasi mencakup kontrak JSON, kepemilikan data, filter, urutan, pagination, penanganan kegagalan, dan navigasi antar modul. Kode perlu dipahami oleh pemilik modul untuk penjelasan saat demo.
+ChatGPT/Codex digunakan untuk menelaah kode Carbon yang sudah ada, dan desain Figma; membantu implementasi endpoint DRF, model dan service Flutter, halaman riwayat, serta pengujiannya. Verifikasi mencakup kontrak JSON, kepemilikan data, filter, urutan, pagination, penanganan kegagalan, dan navigasi antar modul. Kode perlu dipahami oleh pemilik modul untuk penjelasan saat demo.
 
 Implementasi form Carbon menggunakan definisi frame mobile Figma dan menggunakan kembali validasi dan perhitungan rute Django. Verifikasi mencakup pencarian dan estimasi Geoapify serta alur CRUD Carbon.
 
@@ -174,3 +174,22 @@ Pengkritisan dan verifikasi. Hasil AI tidak selalu langsung sesuai dengan kondis
 - Kartu composer yang lebih sempit menyebabkan overflow 18 px pada layar 320 px dengan teks diperbesar. Label diperbaiki menggunakan Flexible, lalu pengujian diulang.
 - Aset font yang tersedia belum otomatis diterapkan pada Community, sehingga ditambahkan tema khusus tanpa mengubah modul lain.
 Test otomatis memeriksa respons API, validasi, state, cache, dan layout, tetapi belum sepenuhnya membuktikan kelancaran animasi atau keberhasilan seluruh alur di PWS. Pemeriksaan visual dan pengujian menggunakan akun nyata tetap diperlukan. Perbaikan kode juga dibantu AI; pemilik modul tetap bertanggung jawab memahami implementasi, meninjau perubahan, dan memperoleh peer review sebelum merge.
+
+
+### AI Disclosure — Habit & Goal (Tania Ju)
+
+**Cakupan dan strategi prompt.** AI yang digunakan adalah Claude. Bantuan AI bersifat substansial, AI terutama dibantu untuk membuat test.
+
+**Pengkritisan dan verifikasi.** 
+AI membantu pada:
+- Logika penerapan ux yang mempermudah pengguna, seperti halaman dua tab dengan pemuatan data per tab, *pull-to-refresh*
+- Pengembangan dan penyesuaian desain
+- Perapian dan pembersihan kode
+- Testing: sebagian besar test dibantu oleh AI
+
+**Pengkritisan dan verifikasi.** Hasil AI tetap saya tinjau, coba, dan koreksi:
+- Lolos test belum tentu tepat dan nyaman untuk interaksi user, sehingga fitur saya coba langsung di browser dan saya minta perbaikan jika interaksinya kurang sesuai
+- AI dapat salah memahami instruksi, sehingga batasan dan hasil perubahannya perlu diperiksa sebelum diterima
+- Tidak semua saran diterima. Keputusan tampilan dan perilaku fitur disesuaikan dengan kebutuhan modul
+
+Sebagian besar test yang dibuat oleh AI memeriksa kontrak JSON, keadaan halaman, dan alur utama, tetapi belum membuktikan perilaku pada perangkat nyata dan server PWS. Pengujian langsung di HP atau emulator dengan akun nyata tetap saya lakukan. Saya tetap bertanggung jawab untuk meninjau, memahami, dan menjelaskan implementasi yang dikumpulkan.
