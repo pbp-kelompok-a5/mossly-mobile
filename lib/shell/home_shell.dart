@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../core/session.dart';
 import '../core/theme.dart';
 import '../features/accounts/pages/profile_page.dart';
 import '../features/accounts/models/account_user.dart';
@@ -20,13 +24,29 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   int _dashboardVersion = 0;
+  int _profileVersion = 0;
+  late AccountUser _user;
+
+  @override
+  void initState() {
+    super.initState();
+    _user = widget.user;
+  }
+
+  void _profileChanged(AccountUser user) {
+    unawaited(context.read<Session>().refreshCommunityCache());
+    setState(() {
+      _user = user;
+      _profileVersion++;
+    });
+  }
 
   List<Widget> get _pages => [
     DashboardPage(key: ValueKey(_dashboardVersion)),
-    const CarbonPage(),
+    CarbonPage(key: ValueKey(_profileVersion)),
     const HabitsPage(),
-    const CommunityPage(),
-    ProfilePage(initialUser: widget.user),
+    CommunityPage(key: ValueKey(_profileVersion)),
+    ProfilePage(initialUser: _user, onProfileChanged: _profileChanged),
   ];
 
   @override

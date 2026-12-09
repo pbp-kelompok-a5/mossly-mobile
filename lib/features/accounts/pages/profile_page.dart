@@ -14,8 +14,9 @@ import 'delete_account_page.dart';
 
 /// Profil akun aktif dan logout.
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.initialUser});
+  const ProfilePage({super.key, this.initialUser, this.onProfileChanged});
   final AccountUser? initialUser;
+  final ValueChanged<AccountUser>? onProfileChanged;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -37,7 +38,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final session = context.read<Session>();
     final token = session.token;
     try {
-      return await AuthService(context.read<ApiClient>()).getProfile();
+      final user = await AuthService(context.read<ApiClient>()).getProfile();
+      if (mounted && session.token == token) {
+        widget.onProfileChanged?.call(user);
+      }
+      return user;
     } on ApiException catch (error) {
       // Jangan menghapus sesi yang lebih baru karena respons request lama.
       if (error.statusCode == 401 && session.token == token) {
@@ -56,6 +61,8 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _error;
 
   Future<void> _editProfile(AccountUser user) async {
+    final session = context.read<Session>();
+    final token = session.token;
     final saved = await Navigator.of(context).push<AccountUser>(
       MaterialPageRoute(
         builder: (context) => AccountPreferencesPage(
@@ -65,10 +72,11 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       ),
     );
-    if (mounted && saved != null) {
+    if (mounted && saved != null && session.token == token) {
       setState(() {
         _profile = Future.value(saved);
       });
+      widget.onProfileChanged?.call(saved);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Profil berhasil disimpan.')),
       );
@@ -81,13 +89,14 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     final service = AuthService(context.read<ApiClient>());
     final session = context.read<Session>();
+    final token = session.token;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       await service.logout();
-      await session.signOut();
+      if (session.token == token) await session.signOut();
     } catch (error) {
       if (mounted) {
         setState(() {
