@@ -603,7 +603,7 @@ class _BadgeCollection extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: MosslySpace.s4),
                 itemCount: overview.badges.length,
-                separatorBuilder: (_, __) =>
+                separatorBuilder: (_, _) =>
                     const SizedBox(width: MosslySpace.s4),
                 itemBuilder: (context, index) =>
                     _BadgeItem(badge: overview.badges[index]),

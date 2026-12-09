@@ -16,9 +16,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final session = Session();
     await session.signIn('test-token');
+    var dashboardRequests = 0;
     final client = MockClient((request) async {
       final dashboard = dashboardResponse(request);
-      if (dashboard != null) return dashboard;
+      if (dashboard != null) {
+        dashboardRequests++;
+        return dashboard;
+      }
       if (request.url.path.endsWith('/community/threads/')) {
         return http.Response(
           '{"category":"","results":[],"pagination":{"page":1,"total_pages":1,"has_next":false,"has_previous":false}}',
@@ -45,12 +49,22 @@ void main() {
 
     // cek jumlah 5 widget
     expect(find.byType(NavigationDestination), findsNWidgets(5));
-    expect(find.widgetWithText(AppBar, 'Dashboard'), findsOneWidget);
+    expect(find.text('Selamat datang di kebunmu!'), findsOneWidget);
+    expect(dashboardRequests, 2);
 
     // klik ikon community
     await tester.tap(find.byIcon(Icons.forum_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sustainability Community'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Komunitas'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.dashboard_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Selamat datang di kebunmu!'), findsOneWidget);
+    expect(dashboardRequests, 4);
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('Sheva'), findsOneWidget);
   });
 }

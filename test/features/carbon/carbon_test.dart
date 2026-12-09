@@ -474,7 +474,7 @@ void main() {
       expect(find.text('Carbon Tracker'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.forum_outlined));
       await tester.pumpAndSettle();
-      expect(find.text('Komunitas'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Komunitas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
