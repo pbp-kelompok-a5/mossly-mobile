@@ -21,11 +21,13 @@ class GoalChecklistItem {
     required this.id,
     required this.label,
     required this.isDone,
+    this.doneAt,
   });
 
   final int id;
   final String label;
   final bool isDone;
+  final DateTime? doneAt;
 
   factory GoalChecklistItem.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
@@ -37,6 +39,39 @@ class GoalChecklistItem {
       id: id,
       label: label,
       isDone: json['is_done'] as bool? ?? false,
+      doneAt: json['done_at'] is String
+          ? DateTime.parse(json['done_at'] as String)
+          : null,
+    );
+  }
+}
+
+/// Satu catatan progres goal
+class GoalProgressLog {
+  const GoalProgressLog({
+    required this.id,
+    required this.amount,
+    required this.note,
+    required this.loggedAt,
+  });
+
+  final int id;
+  final double amount;
+  final String note;
+  final DateTime loggedAt;
+
+  factory GoalProgressLog.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final amount = json['amount'];
+    final loggedAt = json['logged_at'];
+    if (id is! int || amount is! num || loggedAt is! String) {
+      throw const FormatException('Data log progres tidak valid.');
+    }
+    return GoalProgressLog(
+      id: id,
+      amount: amount.toDouble(),
+      note: json['note'] as String? ?? '',
+      loggedAt: DateTime.parse(loggedAt),
     );
   }
 }
@@ -58,6 +93,7 @@ class Goal {
     required this.daysLeft,
     required this.isNearDeadline,
     required this.completedAt,
+    this.progressLogs = const [],
     required this.checklist,
   });
 
@@ -85,6 +121,9 @@ class Goal {
   final DateTime? completedAt;
   final List<GoalChecklistItem> checklist;
 
+  /// Hanya ada di GET `goals/<id>/`, terbaru dulu; kosong di daftar
+  final List<GoalProgressLog> progressLogs;
+
   factory Goal.fromJson(Map<String, dynamic> json) {
     final id = json['id'];
     final title = json['title'];
@@ -92,6 +131,7 @@ class Goal {
     final deadline = json['deadline'];
     final checklist = json['checklist'];
     final completedAt = json['completed_at'];
+    final logs = json['progress_logs'];
     if (id is! int ||
         title is! String ||
         target is! num ||
@@ -118,19 +158,30 @@ class Goal {
                 .map(GoalChecklistItem.fromJson)
                 .toList()
           : const [],
+      progressLogs: logs is List
+          ? logs
+                .whereType<Map<String, dynamic>>()
+                .map(GoalProgressLog.fromJson)
+                .toList()
+          : const [],
     );
   }
 
-  String get categoryLabel => switch (category) {
-    'transportasi' => 'Transportasi',
-    'emisi' => 'Emisi',
-    'plastik' => 'Plastik',
-    'sampah' => 'Sampah',
-    'komunitas' => 'Komunitas',
-    _ => category,
+  /// Kategori (nilai → label), sama dengan Goal.Category di Django
+  static const categories = {
+    'transportasi': 'Transportasi',
+    'emisi': 'Emisi',
+    'plastik': 'Plastik',
+    'sampah': 'Sampah',
+    'komunitas': 'Komunitas',
   };
 
-  String get unitLabel => unit == 'kg_co2e' ? 'kg CO2e' : unit;
+  /// Satuan (nilai → label), sama dengan Goal.Unit di Django
+  static const units = {'kali': 'kali', 'hari': 'hari', 'kg_co2e': 'kg CO2e'};
+
+  String get categoryLabel => categories[category] ?? category;
+
+  String get unitLabel => units[unit] ?? unit;
 
   /// Nilai 0.0–1.0 untuk LinearProgressIndicator
   double get progressFraction => (percent.clamp(0, 100)) / 100;

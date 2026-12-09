@@ -59,6 +59,7 @@ class ErrorState extends StatelessWidget {
   }
 }
 
+/// Dipakai juga oleh modul dashboard, jangan dihapus
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
