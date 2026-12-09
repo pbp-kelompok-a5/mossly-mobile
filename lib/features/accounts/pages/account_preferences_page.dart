@@ -162,7 +162,10 @@ class _AccountPreferencesPageState extends State<AccountPreferencesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => MosslyAuthTheme(
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_saving, child: _buildPreferences(context));
+
+  Widget _buildPreferences(BuildContext context) => MosslyAuthTheme(
     child: Builder(
       builder: (context) {
         final text = Theme.of(context).textTheme;

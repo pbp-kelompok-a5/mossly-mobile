@@ -163,16 +163,19 @@ void main() {
       );
       expect((await service(restored).readFeed()).offline, isTrue);
       for (final status in [401, 403, 404]) {
+        await restored.signIn('test-token');
+        final active = service(restored);
         mode = 200;
-        await service(restored).readFeed();
+        await active.readFeed();
         mode = status;
         await expectLater(
-          service(restored).readFeed(),
+          active.readFeed(),
           throwsA(isA<ApiException>()),
         );
+        expect(restored.isLoggedIn, status != 401);
         mode = 0;
         await expectLater(
-          service(restored).readFeed(),
+          active.readFeed(),
           throwsA(isA<CommunityException>()),
         );
       }

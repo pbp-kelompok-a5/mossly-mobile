@@ -130,13 +130,7 @@ flutter analyze
 flutter test test/features/carbon/carbon_test.dart
 ```
 
-### AI Disclosure — Carbon CP1 (Callysta Arviana)
-
-ChatGPT/Codex digunakan untuk menelaah kode Carbon yang sudah ada, dan desain Figma; membantu implementasi endpoint DRF, model dan service Flutter, halaman riwayat, serta pengujiannya. Verifikasi mencakup kontrak JSON, kepemilikan data, filter, urutan, pagination, penanganan kegagalan, dan navigasi antar modul. Kode perlu dipahami oleh pemilik modul untuk penjelasan saat demo.
-
-Implementasi form Carbon menggunakan definisi frame mobile Figma dan menggunakan kembali validasi dan perhitungan rute Django. Verifikasi mencakup pencarian dan estimasi Geoapify serta alur CRUD Carbon.
-
-## AI Disclosure — Accounts (Sheva Aquila Mahardika)
+### AI Disclosure — Accounts (Sheva Aquila Mahardika)
 
 **Cakupan dan strategi prompt.**
  AI yang digunakan adalah ChatGPT Codex. Bantuan AI bersifat substansial: sebagian besar kode tambahan modul Accounts pada Flutter, perubahan pendukung backend, serta tes otomatis ditulis dan dijalankan dengan bantuan AI. Prompt diberikan bertahap dengan konteks kode proyek, referensi Mossly web, desain kelompok, pesan error, dan hasil percobaan aplikasi. Saya memberikan koreksi kebutuhan, meminta konfirmasi untuk tindakan tertentu.
@@ -159,7 +153,7 @@ AI membantu pada:
 
 Karena sebagian tes saya menanyakan ke AI, hasilnya tidak saya anggap sebagai satu-satunya bukti kebenaran. Pengujian service belum membuktikan seluruh interaksi antarmuka dan perilaku aplikasi pada perangkat nyata. Pengujian langsung di HP atau emulator, termasuk keyboard, tombol kembali, koneksi gagal, dan sesi setelah aplikasi ditutup sepenuhnya, masih perlu dilakukan. Bantuan AI tidak saya nyatakan sebagai kode yang seluruhnya ditulis mandiri; saya tetap bertanggung jawab untuk meninjau, memahami, dan menjelaskan implementasi yang dikumpulkan.
 
-## AI Disclosure - Community (Isybal Sama Eleazar Malau)
+### AI Disclosure - Community (Isybal Sama Eleazar Malau)
 Cakupan dan strategi prompt. AI yang digunakan adalah ChatGPT Codex sebagai asisten pengembangan modul Sustainability Community pada Flutter dan endpoint Django REST Framework pendukungnya. Prompt diberikan secara iteratif dengan konteks struktur proyek, kode Community web, kontrak JSON, referensi desain, pesan error, dan hasil pengujian. Setiap perubahan ditinjau kembali agar sesuai dengan kebutuhan modul dan integrasi aplikasi.
 
 AI membantu pada:
@@ -174,7 +168,6 @@ Pengkritisan dan verifikasi. Hasil AI tidak selalu langsung sesuai dengan kondis
 - Kartu composer yang lebih sempit menyebabkan overflow 18 px pada layar 320 px dengan teks diperbesar. Label diperbaiki menggunakan Flexible, lalu pengujian diulang.
 - Aset font yang tersedia belum otomatis diterapkan pada Community, sehingga ditambahkan tema khusus tanpa mengubah modul lain.
 Test otomatis memeriksa respons API, validasi, state, cache, dan layout, tetapi belum sepenuhnya membuktikan kelancaran animasi atau keberhasilan seluruh alur di PWS. Pemeriksaan visual dan pengujian menggunakan akun nyata tetap diperlukan. Perbaikan kode juga dibantu AI; pemilik modul tetap bertanggung jawab memahami implementasi, meninjau perubahan, dan memperoleh peer review sebelum merge.
-
 
 ### AI Disclosure — Habit & Goal (Tania Ju)
 
@@ -193,3 +186,43 @@ AI membantu pada:
 - Tidak semua saran diterima. Keputusan tampilan dan perilaku fitur disesuaikan dengan kebutuhan modul
 
 Sebagian besar test yang dibuat oleh AI memeriksa kontrak JSON, keadaan halaman, dan alur utama, tetapi belum membuktikan perilaku pada perangkat nyata dan server PWS. Pengujian langsung di HP atau emulator dengan akun nyata tetap saya lakukan. Saya tetap bertanggung jawab untuk meninjau, memahami, dan menjelaskan implementasi yang dikumpulkan.
+
+### AI Disclosure — Personal Sustainability Dashboard (Fildza Hasnalia Nabila)
+
+**Penggunaan AI**
+
+Dalam proses pengembangan modul Personal Sustainability Dashboard, saya menggunakan Claude (Anthropic) sebagai asisten untuk membantu proses implementasi dan memahami berbagai aspek teknis dalam pengembangan aplikasi menggunakan Flutter.
+
+AI digunakan untuk membantu beberapa hal berikut:
+- Pengembangan tampilan Dashboard, meliputi hero section, kartu ringkasan informasi, dan koleksi badge berdasarkan kebutuhan fitur dan rancangan desain.
+- Pemberian penjelasan dan alternatif penggunaan widget Flutter dalam menyusun layout serta komponen tampilan aplikasi.
+- Pemahaman mengenai integrasi aplikasi Flutter dengan endpoint Django REST Framework, termasuk proses pengambilan dan pengolahan data JSON dari respons API.
+- Penanganan berbagai kondisi pemuatan data, seperti loading, error, dan data kosong.
+- Penelusuran penyebab kesalahan serta pemahaman terhadap alternatif solusi ketika menghadapi kendala selama proses pengembangan.
+
+**Implementasi dan Pengujian**
+
+Hasil implementasi disesuaikan dengan kebutuhan modul Dashboard, rancangan desain, dan struktur proyek aplikasi Mossly. Pengujian dilakukan melalui Chrome menggunakan akun yang terhubung dengan situs web PWS, terutama untuk memeriksa tampilan dan proses pemuatan data Dashboard.
+
+### AI Disclosure - Carbon (Callysta Arviana)
+1. Cakupan penggunaan AI dan strategi prompt
+AI yang digunakan adalah ChatGPT Codex sebagai asisten pengembangan modul Carbon Footprint Tracker.
+
+Saya menentukan kebutuhan dan batasan fitur, memberikan referensi desain, serta mengerjakan dan memperhatikan hasil implementasi apakah sudah sesuai dengan aplikasi yang ingin dibuat. Pengembangan dilakukan secara bertahap dengan menyertakan kode terkait, screenshot, pesan error, dan hasil pengujian sebagai konteks prompt.
+
+Beberapa keputusan yang saya tentukan adalah penyederhanaan filter transportasi, penggabungan detail perjalanan ke kartu riwayat, penghapusan penggunaan GPS perangkat, serta mempertahankan pencarian alamat dan pemilihan titik peta. Saya menentukan tampilan mobile untuk mempertahankan identitas visual Mossly dan kode tetap mudah dipahami.
+
+Bantuan AI mencakup:
+- Menelaah kebutuhan tugas dan alur integrasi Flutter dengan API Django.
+- Membantu penyesuaian desain mobile dan memberikan ide untuk melakukan revisi kode Carbon.
+- Menjelaskan serta memperbaiki test dan membantu menelusuri pesan error.
+Saya menjalankan pengujian dan build pada lingkungan lokal, melaporkan masalah yang ditemukan, serta melakukan commit, push, dan merge melalui Git dan GitHub.
+
+2. Pengkritisan terhadap AI dan verifikasi
+Saya tidak langsung menerima kesimpulan AI bahwa aplikasi sudah selesai. Saat mencoba pencarian alamat dan pemilihan titik peta, saya masih menemukan error 404, meskipun pemeriksaan lokal sebelumnya berhasil. Saya melakukan penelusuran ulang, yang menunjukkan bahwa endpoint backend belum terdeploy ke PWS. Kasus ini memperlihatkan bahwa keberhasilan test lokal belum membuktikan integrasi dengan server berjalan.
+
+Dua test navigasi juga gagal setelah perubahan header Community tergabung. Test masih bergantung pada posisi judul di dalam AppBar. Penyesuaiannya perlu mempertahankan tujuan pengujian, yaitu memastikan halaman berhasil dibuka dan menerima respons API yang sesuai, bukan sekadar mengganti ekspektasi agar test lulus. Respons mock juga harus dibedakan berdasarkan endpoint agar tidak menutupi kesalahan data.
+
+Saya turut meminta rekomendasi AI dicocokkan dengan panduan resmi. Contohnya, Bitrise sempat disebut wajib, padahal panduan membolehkan Bitrise atau GitHub Actions. Karena itu, penjelasan AI tentang ketentuan tugas tetap perlu diperiksa kembali.
+
+Hasil analyzer, test otomatis, dan build APK memiliki batas pembuktian masing-masing. Pengujian langsung tetap diperlukan untuk memeriksa estimasi, penyimpanan, perubahan, penghapusan, dan sinkronisasi data dengan web. Saya bertanggung jawab untuk meninjau hasil bantuan dan memahami kode yang dikumpulkan.
