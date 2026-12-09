@@ -158,3 +158,19 @@ AI membantu pada:
 - Perubahan terbaru Dashboard, Carbon, Habit & Goal, dan Community menimbulkan konflik integrasi. Penyelesaiannya mempertahankan perubahan anggota lain dan menyesuaikan navigasi serta tes yang berkaitan dengan Accounts.
 
 Karena sebagian tes saya menanyakan ke AI, hasilnya tidak saya anggap sebagai satu-satunya bukti kebenaran. Pengujian service belum membuktikan seluruh interaksi antarmuka dan perilaku aplikasi pada perangkat nyata. Pengujian langsung di HP atau emulator, termasuk keyboard, tombol kembali, koneksi gagal, dan sesi setelah aplikasi ditutup sepenuhnya, masih perlu dilakukan. Bantuan AI tidak saya nyatakan sebagai kode yang seluruhnya ditulis mandiri; saya tetap bertanggung jawab untuk meninjau, memahami, dan menjelaskan implementasi yang dikumpulkan.
+
+## AI Disclosure - Community (Isybal Sama Eleazar Malau)
+Cakupan dan strategi prompt. AI yang digunakan adalah ChatGPT Codex sebagai asisten pengembangan modul Sustainability Community pada Flutter dan endpoint Django REST Framework pendukungnya. Prompt diberikan secara iteratif dengan konteks struktur proyek, kode Community web, kontrak JSON, referensi desain, pesan error, dan hasil pengujian. Setiap perubahan ditinjau kembali agar sesuai dengan kebutuhan modul dan integrasi aplikasi.
+
+AI membantu pada:
+- Implementasi feed, detail, CRUD thread, balasan, dan like/unlike.
+- Optimistic like dengan rollback, cache offline per sesi, serta pencarian dengan debounce.
+- Endpoint DRF, validasi kepemilikan, rate limit, dan optimasi query.
+- Composer, layout responsif ponsel/tablet, serta penyelarasan font dan warna dengan web.
+- Penelusuran error, penyusunan test Flutter/Django, dan dokumentasi.
+Pengkritisan dan verifikasi. Hasil AI tidak selalu langsung sesuai dengan kondisi aplikasi:
+- Test lokal sempat lulus ketika endpoint tulis belum tersedia di PWS. Masalah ditemukan melalui respons HTTP dan diselesaikan dengan deployment backend yang sesuai.
+- Perubahan konfigurasi API memerlukan restart penuh; indikator pada tampilan saja belum cukup untuk memastikan server yang digunakan.
+- Kartu composer yang lebih sempit menyebabkan overflow 18 px pada layar 320 px dengan teks diperbesar. Label diperbaiki menggunakan Flexible, lalu pengujian diulang.
+- Aset font yang tersedia belum otomatis diterapkan pada Community, sehingga ditambahkan tema khusus tanpa mengubah modul lain.
+Test otomatis memeriksa respons API, validasi, state, cache, dan layout, tetapi belum sepenuhnya membuktikan kelancaran animasi atau keberhasilan seluruh alur di PWS. Pemeriksaan visual dan pengujian menggunakan akun nyata tetap diperlukan. Perbaikan kode juga dibantu AI; pemilik modul tetap bertanggung jawab memahami implementasi, meninjau perubahan, dan memperoleh peer review sebelum merge.
