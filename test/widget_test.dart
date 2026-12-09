@@ -56,7 +56,16 @@ void main() {
     await tester.tap(find.byIcon(Icons.forum_outlined));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, 'Komunitas'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      3,
+    );
+    expect(find.text('Sustainability Community'), findsOneWidget);
+    expect(
+      find.byTooltip('Muat ulang komunitas').hitTestable(),
+      findsOneWidget,
+    );
+    expect(find.text('Cerita belum bisa dimuat'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.dashboard_outlined));
     await tester.pumpAndSettle();
