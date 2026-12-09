@@ -77,6 +77,7 @@ Aplikasi tidak menyimpan data sendiri. Semua data dibaca dari dan dikirim ke sit
 - **Situs web (PWS):** https://tania-ju-mossly.pws.cs.ui.ac.id/
 - **Repositori web:** https://github.com/pbp-kelompok-a5/mossly
 - **Video Promosi:** https://youtu.be/rLX52ac1xN8
+- **APK:** https://github.com/pbp-kelompok-a5/mossly-mobile/releases/tag/v1.0.0
 
 ## 🗂️ Struktur Proyek
 
