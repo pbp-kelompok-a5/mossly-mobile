@@ -135,3 +135,26 @@ flutter test test/features/carbon/carbon_test.dart
 ChatGPT/Codex digunakan untuk menelaah `API_GUIDE.md`, `PROMPTS.md`, kode Carbon yang sudah ada, dan desain Figma; membantu implementasi endpoint DRF, model dan service Flutter, halaman riwayat, serta pengujiannya. Verifikasi mencakup kontrak JSON, kepemilikan data, filter, urutan, pagination, penanganan kegagalan, dan navigasi antar modul. Kode perlu dipahami oleh pemilik modul untuk penjelasan saat demo.
 
 Implementasi form Carbon menggunakan definisi frame mobile Figma dan menggunakan kembali validasi dan perhitungan rute Django. Verifikasi mencakup pencarian dan estimasi Geoapify serta alur CRUD Carbon.
+
+## AI Disclosure — Accounts (Sheva Aquila Mahardika)
+
+**Cakupan dan strategi prompt.**
+ AI yang digunakan adalah ChatGPT Codex. Bantuan AI bersifat substansial: sebagian besar kode tambahan modul Accounts pada Flutter, perubahan pendukung backend, serta tes otomatis ditulis dan dijalankan dengan bantuan AI. Prompt diberikan bertahap dengan konteks kode proyek, referensi Mossly web, desain kelompok, pesan error, dan hasil percobaan aplikasi. Saya memberikan koreksi kebutuhan, meminta konfirmasi untuk tindakan tertentu.
+
+AI membantu pada:
+
+- Implementasi dan penyesuaian halaman login, registrasi, onboarding, serta profil menggunakan widget Flutter dan tema bersama kelompok.
+- Integrasi Flutter dengan Django REST Framework melalui `ApiClient`, autentikasi token, penyimpanan token menggunakan `SharedPreferences`, dan logout yang mencabut token melalui backend.
+- Registrasi dengan login otomatis, validasi input termasuk umur minimal 18 tahun, serta penanganan loading, error, dan percobaan ulang.
+- Pemeriksaan profil setelah login, registrasi, dan pemulihan sesi. Akun yang belum menyelesaikan onboarding diarahkan untuk melengkapi preferensi sebelum masuk ke halaman utama.
+- Form onboarding dan edit profil yang mengikuti field Mossly web, termasuk avatar, nama tampilan, transportasi utama, area fokus, dan pengaturan berbagi achievement.
+- Fitur hapus akun dengan password saat ini, konfirmasi eksplisit, pesan peringatan, dan pilihan batal.
+- Perbaikan pengeditan password, tombol tampil/sembunyikan password, pencocokan identitas pengguna dengan Community, pengujian integrasi, penyelesaian konflik Git.
+
+**Pengkritisan dan verifikasi.** Hasil AI saya coba dan koreksi berdasarkan kebutuhan modul:
+
+- Login sempat diubah menjadi email. Setelah mempertimbangkan akun yang sudah digunakan anggota kelompok, saya menanyakan terkait pengembalian ke username dan password agar akun serta data sebelumnya tetap dapat digunakan.
+- Input password pada registrasi dan login sempat sulit dihapus. Saya melaporkan masalah tersebut, lalu meminta perbaikan fokus dan tombol hapus password.
+- Perubahan terbaru Dashboard, Carbon, Habit & Goal, dan Community menimbulkan konflik integrasi. Penyelesaiannya mempertahankan perubahan anggota lain dan menyesuaikan navigasi serta tes yang berkaitan dengan Accounts.
+
+Karena sebagian tes saya menanyakan ke AI, hasilnya tidak saya anggap sebagai satu-satunya bukti kebenaran. Pengujian service belum membuktikan seluruh interaksi antarmuka dan perilaku aplikasi pada perangkat nyata. Pengujian langsung di HP atau emulator, termasuk keyboard, tombol kembali, koneksi gagal, dan sesi setelah aplikasi ditutup sepenuhnya, masih perlu dilakukan. Bantuan AI tidak saya nyatakan sebagai kode yang seluruhnya ditulis mandiri; saya tetap bertanggung jawab untuk meninjau, memahami, dan menjelaskan implementasi yang dikumpulkan.
