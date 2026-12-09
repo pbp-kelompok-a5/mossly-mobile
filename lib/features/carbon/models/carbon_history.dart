@@ -36,6 +36,7 @@ class CarbonTrip {
     required this.distanceKm,
     required this.emissionKg,
     required this.note,
+    this.durationSeconds,
   });
 
   final int id;
@@ -47,6 +48,7 @@ class CarbonTrip {
   final double distanceKm;
   final double emissionKg;
   final String note;
+  final double? durationSeconds;
 
   factory CarbonTrip.fromJson(Map<String, dynamic> json) {
     final rawDate = _text(json, 'date');
@@ -66,6 +68,9 @@ class CarbonTrip {
       distanceKm: _number(json, 'distance_km'),
       emissionKg: _number(json, 'emission_kg'),
       note: _text(json, 'note', allowEmpty: true),
+      durationSeconds: json['duration_s'] == null
+          ? null
+          : _number(json, 'duration_s'),
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
 import '../features/accounts/pages/profile_page.dart';
 import '../features/carbon/pages/carbon_page.dart';
 import '../features/community/pages/community_page.dart';
@@ -15,13 +17,14 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  int _dashboardVersion = 0;
 
-  static const List<Widget> _pages = <Widget>[
-    DashboardPage(),
-    CarbonPage(),
-    HabitsPage(),
-    CommunityPage(),
-    ProfilePage(),
+  List<Widget> get _pages => [
+    DashboardPage(key: ValueKey(_dashboardVersion)),
+    const CarbonPage(),
+    const HabitsPage(),
+    const CommunityPage(),
+    const ProfilePage(),
   ];
 
   @override
@@ -30,9 +33,21 @@ class _HomeShellState extends State<HomeShell> {
       // IndexedStack menjaga isi setiap tab saat berpindah tab
       body: IndexedStack(index: _index, children: _pages),
       bottomNavigationBar: NavigationBar(
+        backgroundColor: MosslyColors.neutral0,
+        indicatorColor: MosslyColors.moss100,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontFamily: 'PlusJakartaSans',
+            fontSize: 10,
+            color: states.contains(WidgetState.selected)
+                ? MosslyColors.moss500
+                : MosslyColors.neutral600,
+          ),
+        ),
         selectedIndex: _index,
         onDestinationSelected: (int index) {
           setState(() {
+            if (index == 0 && _index != 0) _dashboardVersion++;
             _index = index;
           });
         },
@@ -45,22 +60,22 @@ class _HomeShellState extends State<HomeShell> {
           NavigationDestination(
             icon: Icon(Icons.route_outlined),
             selectedIcon: Icon(Icons.route),
-            label: 'Carbon Tracker',
+            label: 'Carbon',
           ),
           NavigationDestination(
             icon: Icon(Icons.eco_outlined),
             selectedIcon: Icon(Icons.eco),
-            label: 'Habit & Goal Tracker',
+            label: 'Habit & Goal',
           ),
           NavigationDestination(
             icon: Icon(Icons.forum_outlined),
             selectedIcon: Icon(Icons.forum),
-            label: 'Community',
+            label: 'Komunitas',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
-            label: 'Profile',
+            label: 'Profil',
           ),
         ],
       ),

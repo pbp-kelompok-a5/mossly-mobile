@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:mossly_mobile/core/session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/dashboard_responses.dart';
+
 void main() {
   testWidgets('lima tab modul tampil dan bisa berpindah', (
     WidgetTester tester,
@@ -15,6 +17,8 @@ void main() {
     final session = Session();
     await session.signIn('test-token');
     final client = MockClient((request) async {
+      final dashboard = dashboardResponse(request);
+      if (dashboard != null) return dashboard;
       if (request.url.path.endsWith('/community/threads/')) {
         return http.Response(
           '{"category":"","results":[],"pagination":{"page":1,"total_pages":1,"has_next":false,"has_previous":false}}',

@@ -8,7 +8,6 @@ import '../models/carbon_journey.dart';
 import '../services/carbon_service.dart';
 import '../widgets/carbon_cards.dart';
 import '../widgets/carbon_format.dart';
-import '../widgets/carbon_trip_map.dart';
 import 'carbon_trip_form.dart';
 
 /// Kelola perjalanan Carbon yang tersimpan di Django.
@@ -19,17 +18,10 @@ class CarbonPage extends StatefulWidget {
 }
 
 class _CarbonPageState extends State<CarbonPage> {
-  static const _sortLabels = {
-    'newest': 'Terbaru lebih dulu',
-    'oldest': 'Terlama lebih dulu',
-    'distance': 'Jarak terjauh',
-    'emission': 'Emisi tertinggi',
-  };
   bool _changingTrip = false;
   CarbonService? _service;
   Future<_PageData>? _future;
   String _mode = '';
-  String _sort = 'newest';
   int _page = 1;
 
   @override
@@ -48,7 +40,7 @@ class _CarbonPageState extends State<CarbonPage> {
     await Future.wait([
       _service!.getModeOptions().then((value) => options = value),
       _service!
-          .getHistory(mode: _mode, sort: _sort, page: _page)
+          .getHistory(mode: _mode, page: _page)
           .then((value) => history = value),
     ]);
     return _PageData(options.modes, history, options.preferred);
@@ -66,9 +58,8 @@ class _CarbonPageState extends State<CarbonPage> {
     }
   }
 
-  void _filter({String? mode, String? sort, int? page}) {
+  void _filter({String? mode, int? page}) {
     _mode = mode ?? _mode;
-    _sort = sort ?? _sort;
     _page = page ?? 1;
     _reload();
   }
@@ -124,7 +115,6 @@ class _CarbonPageState extends State<CarbonPage> {
     _page = 1;
     if (showNewest) {
       _mode = '';
-      _sort = 'newest';
     }
     await _reload();
   }
@@ -138,48 +128,6 @@ class _CarbonPageState extends State<CarbonPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Perjalanan dihapus.')));
     }
-  });
-
-  Future<void> _viewTrip(CarbonTrip trip) => _tripAction(() async {
-    final journey = await _service!.getTrip(trip.id);
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Detail perjalanan',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${trip.modeName} · ${carbonDate(trip.date)}',
-                style: carbonText(15),
-              ),
-              Text(
-                '${journey.origin.name} → ${journey.destination.name}',
-                style: carbonText(15),
-              ),
-              if (trip.note.isNotEmpty) Text(trip.note, style: carbonText(14)),
-              const SizedBox(height: 12),
-              CarbonTripMap(
-                origin: journey.origin,
-                destination: journey.destination,
-                estimate: journey.estimate,
-              ),
-              const SizedBox(height: 12),
-              CarbonEstimateCard(estimate: journey.estimate),
-            ],
-          ),
-        ),
-      ),
-    );
   });
 
   Future<bool> _showSaved(
@@ -260,23 +208,29 @@ class _CarbonPageState extends State<CarbonPage> {
                       snapshot.connectionState != ConnectionState.done;
                   return Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 900),
+                      constraints: const BoxConstraints(maxWidth: 480),
                       child: ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(
                           carbonGutter,
-                          MosslySpace.s2,
+                          MosslySpace.s3,
                           carbonGutter,
                           MosslySpace.s8,
                         ),
                         children: [
-                          CarbonHero(
-                            onRecord:
-                                loading || !snapshot.hasData || _changingTrip
-                                ? null
-                                : () => _openForm(snapshot.requireData),
+                          Text(
+                            'Carbon Tracker',
+                            style: carbonText(26, weight: FontWeight.w700),
                           ),
-                          const SizedBox(height: MosslySpace.s6),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Setiap perjalanan punya jejak. Catat langkah kecilmu di sini.',
+                            style: carbonText(
+                              13,
+                              color: MosslyColors.neutral600,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
                           if (loading)
                             _loading()
                           else if (snapshot.hasError)
@@ -353,7 +307,12 @@ class _CarbonPageState extends State<CarbonPage> {
     final history = data.history;
     return [
       CarbonSummaryCard(summary: history.summary),
-      const SizedBox(height: MosslySpace.s8),
+      const SizedBox(height: 16),
+      FilledButton(
+        onPressed: _changingTrip ? null : () => _openForm(data),
+        child: const Text('Catat perjalanan'),
+      ),
+      const SizedBox(height: 16),
       Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: MosslySpace.s3,
@@ -362,7 +321,7 @@ class _CarbonPageState extends State<CarbonPage> {
             'Riwayat perjalanan',
             style: TextStyle(
               fontFamily: 'RedHatDisplay',
-              fontSize: 24,
+              fontSize: 20,
               fontWeight: FontWeight.w700,
               color: MosslyColors.moss800,
             ),
@@ -374,81 +333,23 @@ class _CarbonPageState extends State<CarbonPage> {
           ),
         ],
       ),
-      Text(
-        'Jejak kecilmu, tercatat di sini.',
-        style: carbonText(14, color: MosslyColors.neutral600),
-      ),
-      const SizedBox(height: MosslySpace.s4),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: PopupMenuButton<String>(
-          tooltip: 'Urutkan riwayat',
-          initialValue: _sort,
-          onSelected: (value) => _filter(sort: value),
-          itemBuilder: (_) => _sortLabels.entries
-              .map(
-                (option) => PopupMenuItem(
-                  value: option.key,
-                  child: Row(
-                    children: [
-                      Expanded(child: Text(option.value)),
-                      if (option.key == _sort)
-                        const Icon(Icons.check, size: 18),
-                    ],
-                  ),
-                ),
-              )
-              .toList(),
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: MosslySpace.s4,
-              vertical: MosslySpace.s2,
-            ),
-            decoration: BoxDecoration(
-              color: MosslyColors.sand100,
-              border: Border.all(color: MosslyColors.sand300),
-              borderRadius: BorderRadius.circular(MosslySpace.radiusXl),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 18,
-                  color: MosslyColors.moss500,
-                ),
-                const SizedBox(width: MosslySpace.s2),
-                Text(
-                  _sortLabels[_sort]!,
-                  style: carbonText(12, weight: FontWeight.w600),
-                ),
-                const SizedBox(width: MosslySpace.s1),
-                const Icon(Icons.expand_more, size: 18),
-              ],
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(height: MosslySpace.s3),
-      Text(
-        'Filter transportasi',
-        style: carbonText(12, weight: FontWeight.w600),
-      ),
-      Wrap(
-        spacing: MosslySpace.s2,
-        children: [
-          ChoiceChip(
-            label: const Text('Semua moda'),
-            selected: _mode.isEmpty,
-            onSelected: (_) => _filter(mode: ''),
-          ),
+      const SizedBox(height: 16),
+      Text('Filter transportasi', style: carbonText(12)),
+      const SizedBox(height: 8),
+      DropdownButtonFormField<String>(
+        key: ValueKey(_mode),
+        initialValue: _mode,
+        isExpanded: true,
+        decoration: const InputDecoration(),
+        style: carbonText(13),
+        items: [
+          const DropdownMenuItem(value: '', child: Text('Semua moda')),
           for (final mode in data.modes)
-            ChoiceChip(
-              label: Text(mode.name),
-              selected: _mode == mode.code,
-              onSelected: (_) => _filter(mode: mode.code),
-            ),
+            DropdownMenuItem(value: mode.code, child: Text(mode.name)),
         ],
+        onChanged: (value) {
+          if (value != null && value != _mode) _filter(mode: value);
+        },
       ),
       if (_mode.isNotEmpty)
         Padding(
@@ -471,7 +372,6 @@ class _CarbonPageState extends State<CarbonPage> {
             child: CarbonTripCard(
               key: ValueKey(trip.id),
               trip: trip,
-              onView: _changingTrip ? null : () => _viewTrip(trip),
               onEdit: _changingTrip ? null : () => _openForm(data, id: trip.id),
               onDelete: _changingTrip ? null : () => _deleteTrip(trip),
             ),
